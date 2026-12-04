@@ -1,0 +1,29 @@
+{{header}}
+
+import { ApiFetch } from './index.js'
+import type { ApiClientAccessor, ClientConfig } from './index.js'
+
+export abstract class BaseService {
+  protected readonly config: ClientConfig
+  protected fetch: ApiFetch
+  private getApiClient: ApiClientAccessor | undefined
+
+  constructor(config: ClientConfig, getApiClient?: ApiClientAccessor) {
+    this.config = config
+    this.getApiClient = getApiClient
+    this.fetch = this.createFetch()
+  }
+
+  /** Recreates the fetch caller after `ApiClient.setConfig` (e.g. when `Fetch` changes). */
+  rebindFetch(getApiClient?: ApiClientAccessor): void {
+    if (getApiClient !== undefined) {
+      this.getApiClient = getApiClient
+    }
+    this.fetch = this.createFetch()
+  }
+
+  private createFetch(): ApiFetch {
+    const Fetch = this.config.Fetch ?? ApiFetch
+    return new Fetch(this.config, this.getApiClient)
+  }
+}

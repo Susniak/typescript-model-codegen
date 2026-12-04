@@ -1,0 +1,48 @@
+{{header}}
+
+import type { ClientConfig, SetClientConfig } from './helpers/index.js'
+import { {{#join domains separator=", "}}{{name}}{{/join}} } from './services/index.js'
+
+export class ApiClient {
+  private readonly config: ClientConfig
+  private readonly getApiClient: () => ApiClient
+{{#each domains}}
+  readonly {{camelName}}: {{name}}
+{{/each}}
+
+  constructor(config: ClientConfig) {
+    this.config = {
+      baseUrl: config.baseUrl,
+      Fetch: config.Fetch,
+      headers: config.headers !== undefined ? { ...config.headers } : undefined,
+      getHeaders: config.getHeaders,
+    }
+    this.getApiClient = () => this
+{{#each domains}}
+    this.{{camelName}} = new {{name}}(this.config, this.getApiClient)
+{{/each}}
+  }
+
+  /**
+   * Dynamically updates client configuration.
+   * `updater` receives a snapshot of the previous values.
+   */
+  setConfig(updater: SetClientConfig): void {
+    const oldValues: ClientConfig = {
+      baseUrl: this.config.baseUrl,
+      Fetch: this.config.Fetch,
+      headers: this.config.headers !== undefined ? { ...this.config.headers } : undefined,
+      getHeaders: this.config.getHeaders,
+    }
+    const next = updater(oldValues)
+
+    this.config.baseUrl = next.baseUrl
+    this.config.Fetch = next.Fetch
+    this.config.headers = next.headers !== undefined ? { ...next.headers } : undefined
+    this.config.getHeaders = next.getHeaders
+
+{{#each domains}}
+    this.{{camelName}}.rebindFetch(this.getApiClient)
+{{/each}}
+  }
+}

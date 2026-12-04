@@ -1,0 +1,5 @@
+{{header}}
+
+{{#each names}}
+export type { {{name}} } from './{{name}}.js'
+{{/each}}

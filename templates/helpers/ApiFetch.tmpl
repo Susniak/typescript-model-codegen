@@ -1,0 +1,126 @@
+{{header}}
+
+import type { ApiClient } from '../index.js'
+import type { ClientConfig, ClientHeaders } from './index.js'
+import type { ApiFetchQueryValue, ApiFetchRequest } from './index.js'
+
+export type ApiFetcher = {
+  request<TResponse>(input: ApiFetchRequest): Promise<TResponse>
+}
+
+/** Lazily resolves the owning `ApiClient` (available after construction). */
+export type ApiClientAccessor = () => ApiClient
+
+/** Constructor type for `ApiFetch` or a user subclass. */
+export type ApiFetchConstructor = new (
+  config: ClientConfig,
+  getApiClient?: ApiClientAccessor,
+) => ApiFetch
+
+export class ApiFetch implements ApiFetcher {
+  protected readonly config: ClientConfig
+  protected readonly getApiClient?: ApiClientAccessor
+
+  constructor(config: ClientConfig, getApiClient?: ApiClientAccessor) {
+    this.config = config
+    this.getApiClient = getApiClient
+  }
+
+  async request<TResponse>(input: ApiFetchRequest): Promise<TResponse> {
+    const url = this.buildUrl(this.config.baseUrl, input.path, input.query)
+    const resolvedHeaders = await this.resolveHeaders(input.headers)
+
+    const init: RequestInit = {
+      method: input.method,
+      headers: resolvedHeaders,
+      credentials: 'include',
+    }
+
+    if (input.body !== undefined) {
+      init.body = JSON.stringify(input.body)
+    }
+
+    const response = await fetch(url, init)
+    const contentType = response.headers.get('content-type') ?? ''
+    const isJson = contentType.includes('application/json')
+
+    if (!response.ok) {
+      let message = `Request failed (${response.status})`
+      if (isJson) {
+        try {
+          const errorBody = (await response.json()) as { error?: string }
+          if (typeof errorBody.error === 'string' && errorBody.error !== '') {
+            message = errorBody.error
+          }
+        } catch {
+          // keep status message
+        }
+      }
+      throw new Error(message)
+    }
+
+    if (response.status === 204) {
+      return undefined as TResponse
+    }
+
+    if (!isJson) {
+      throw new Error(
+        `Expected JSON from API (${input.path}), received ${contentType || 'unknown type'}`,
+      )
+    }
+
+    return (await response.json()) as TResponse
+  }
+
+  /**
+   * Merges static config headers with async `getHeaders(client)`,
+   * then per-request headers.
+   */
+  protected async resolveHeaders(
+    requestHeaders: Record<string, string> | undefined,
+  ): Promise<ClientHeaders> {
+    const staticHeaders = this.config.headers ?? {}
+    const dynamicHeaders = await this.resolveDynamicHeaders()
+
+    return {
+      'Content-Type': 'application/json',
+      ...staticHeaders,
+      ...dynamicHeaders,
+      ...(requestHeaders ?? {}),
+    }
+  }
+
+  protected async resolveDynamicHeaders(): Promise<ClientHeaders> {
+    if (this.config.getHeaders === undefined) {
+      return {}
+    }
+
+    const client = this.getApiClient?.()
+    if (client === undefined) {
+      throw new Error('ApiClient is not available yet for getHeaders')
+    }
+
+    return await this.config.getHeaders(client)
+  }
+
+  private buildUrl(
+    baseUrl: string,
+    path: string,
+    query: Record<string, ApiFetchQueryValue> | undefined,
+  ): string {
+    const normalizedBase = baseUrl.replace(/\/$/, '')
+    const normalizedPath = path.startsWith('/') ? path : `/${path}`
+    const url = new URL(`${normalizedBase}${normalizedPath}`)
+
+    if (query !== undefined) {
+      for (const [key, value] of Object.entries(query)) {
+        if (value === undefined || value === null) {
+          continue
+        }
+        url.searchParams.set(key, String(value))
+      }
+    }
+
+    return url.toString()
+  }
+}

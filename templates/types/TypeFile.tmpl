@@ -1,0 +1,7 @@
+{{header}}
+
+{{#if typeRefs}}
+import type { {{#join typeRefs separator=", "}}{{name}}{{/join}} } from './index.js'
+
+{{/if}}
+export type {{name}} = {{typeExpression}}

@@ -1,0 +1,64 @@
+{
+  "name": "typescript-model-codegen",
+  "version": "0.0.2",
+  "description": "Generate a typed TypeScript API client from an OpenAPI 3 JSON document.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Susniak/typescript-model-codegen.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Susniak/typescript-model-codegen/issues"
+  },
+  "homepage": "https://github.com/Susniak/typescript-model-codegen#readme",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "typescript-model-codegen": "./dist/index.js"
+  },
+  "main": "./dist/api.js",
+  "types": "./dist/api.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/api.d.ts",
+      "import": "./dist/api.js"
+    }
+  },
+  "files": [
+    "dist",
+    "templates",
+    "LICENSE"
+  ],
+  "keywords": [
+    "openapi",
+    "codegen",
+    "typescript",
+    "api-client",
+    "fetch"
+  ],
+  "scripts": {
+    "generate": "tsx src/index.ts",
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc && tsc-alias",
+    "start": "node dist/index.js",
+    "test": "tsx --test test/**/*.test.ts",
+    "prepublishOnly": "npm test && npm run build",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.4",
+    "@types/node": "^24.13.3",
+    "eslint": "^9.39.4",
+    "eslint-config-prettier": "^10.1.8",
+    "globals": "^17.4.0",
+    "prettier": "^3.8.1",
+    "tsc-alias": "^1.8.16",
+    "tsx": "^4.20.3",
+    "typescript": "~5.8.3",
+    "typescript-eslint": "^8.57.0"
+  }
+}

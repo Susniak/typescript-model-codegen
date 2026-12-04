@@ -1,0 +1,14 @@
+{{header}}
+
+export type ApiFetchHttpMethod = 'GET' | 'PUT' | 'POST' | 'DELETE' | 'PATCH'
+
+export type ApiFetchQueryValue = string | number | boolean | null | undefined
+
+export type ApiFetchRequest<TBody = unknown> = {
+  method: ApiFetchHttpMethod
+  /** Path relative to `baseUrl`, e.g. `/pets`. */
+  path: string
+  query?: Record<string, ApiFetchQueryValue>
+  body?: TBody
+  headers?: Record<string, string>
+}

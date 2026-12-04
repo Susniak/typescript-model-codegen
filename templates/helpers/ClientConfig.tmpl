@@ -1,0 +1,34 @@
+{{header}}
+
+import type { ApiClient } from '../index.js'
+import type { ApiFetchConstructor } from './index.js'
+
+export type ClientHeaders = Record<string, string>
+
+/**
+ * Per-request async headers. Receives the initialized `ApiClient` so service
+ * methods are available. Merged over static `headers`.
+ */
+export type GetClientHeaders = (
+  client: ApiClient,
+) => ClientHeaders | Promise<ClientHeaders>
+
+export type ClientConfig = {
+  /** Backend API base URL (e.g. `https://api.example.com`). */
+  baseUrl: string
+  /**
+   * Optional request controller class extending `ApiFetch`.
+   * Defaults to `ApiFetch` when omitted.
+   */
+  Fetch?: ApiFetchConstructor
+  /** Static headers applied to every request. */
+  headers?: ClientHeaders
+  /**
+   * Async headers resolved on each request.
+   * Final headers: `{ ...headers, ...await getHeaders(client) }`.
+   */
+  getHeaders?: GetClientHeaders
+}
+
+/** Updater used by `ApiClient.setConfig` — receives a snapshot of the previous config. */
+export type SetClientConfig = (oldValues: ClientConfig) => ClientConfig

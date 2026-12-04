@@ -1,0 +1,22 @@
+{{header}}
+
+import { BaseService } from '../helpers/index.js'
+{{#if typeRefs}}
+import type { {{#join typeRefs separator=", "}}{{expression}}{{/join}} } from '../types/index.js'
+
+{{/if}}
+export class {{domain}} extends BaseService {
+{{#each methods}}
+
+  /**
+   * {{httpMethod}} {{path}}{{#if summary}}{{summary}}{{/if}}
+   */
+  {{methodName}}({{#join args separator=", "}}{{code}}{{/join}}): Promise<{{responseType}}> {
+    return this.fetch.request<{{responseType}}>({
+{{#each requestFields}}
+      {{code}},
+{{/each}}
+    })
+  }
+{{/each}}
+}
