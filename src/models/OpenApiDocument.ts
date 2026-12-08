@@ -2,6 +2,8 @@ import type { JsonSchema } from '@/models/JsonSchema.js'
 
 /**
  * Minimal OpenAPI 3.x document shape used by the generator pipeline.
+ * Parameters, request bodies, and responses may be `$ref`s into `components`.
+ * Path-item `parameters` apply to every operation on that path.
  */
 export type OpenApiDocument = {
   openapi: string
@@ -12,10 +14,15 @@ export type OpenApiDocument = {
   paths?: Record<string, OpenApiPathItem>
   components?: {
     schemas?: Record<string, JsonSchema>
+    parameters?: Record<string, OpenApiParameterOrRef>
+    requestBodies?: Record<string, OpenApiRequestBodyOrRef>
+    responses?: Record<string, OpenApiResponseOrRef>
   }
 }
 
 export type OpenApiPathItem = {
+  /** Parameters inherited by every operation on this path. */
+  parameters?: OpenApiParameterOrRef[]
   get?: OpenApiOperation
   put?: OpenApiOperation
   post?: OpenApiOperation
@@ -30,9 +37,14 @@ export type OpenApiOperation = {
   operationId?: string
   summary?: string
   tags?: string[]
-  parameters?: OpenApiParameter[]
-  requestBody?: OpenApiRequestBody
-  responses?: Record<string, OpenApiResponse>
+  parameters?: OpenApiParameterOrRef[]
+  requestBody?: OpenApiRequestBodyOrRef
+  responses?: Record<string, OpenApiResponseOrRef>
+}
+
+/** Local component reference, for example `#/components/parameters/PetId`. */
+export type OpenApiReference = {
+  $ref: string
 }
 
 export type OpenApiParameter = {
@@ -42,15 +54,21 @@ export type OpenApiParameter = {
   schema?: JsonSchema
 }
 
+export type OpenApiParameterOrRef = OpenApiParameter | OpenApiReference
+
 export type OpenApiRequestBody = {
   required?: boolean
   content?: Record<string, OpenApiMediaType>
 }
 
+export type OpenApiRequestBodyOrRef = OpenApiRequestBody | OpenApiReference
+
 export type OpenApiResponse = {
   description?: string
   content?: Record<string, OpenApiMediaType>
 }
+
+export type OpenApiResponseOrRef = OpenApiResponse | OpenApiReference
 
 export type OpenApiMediaType = {
   schema?: JsonSchema

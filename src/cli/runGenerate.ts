@@ -6,14 +6,15 @@ import { writeGeneratedFiles } from '@/generate/writeGeneratedFiles.js'
 import { loadOpenApiSpec } from '@/load/loadOpenApiSpec.js'
 import type { GeneratorConfig } from '@/models/GeneratorConfig.js'
 import { parseOpenApiDocument } from '@/parse/parseOpenApiDocument.js'
+import { resolveOpenApiDocument } from '@/parse/resolveOpenApiDocument.js'
 
 /**
- * End-to-end codegen pipeline: load → parse → generate → write.
+ * End-to-end codegen pipeline: load → parse → resolve refs → generate → write.
  */
 export async function runGenerate(config: GeneratorConfig): Promise<void> {
   console.log(`Loading OpenAPI from ${config.input}`)
   const raw = await loadOpenApiSpec(config.input)
-  const document = parseOpenApiDocument(raw)
+  const document = resolveOpenApiDocument(parseOpenApiDocument(raw))
   const generatedAt = new Date()
 
   console.log(

@@ -1,6 +1,7 @@
 import { resolveTypeReference } from '@/generate/services/resolveTypeReference.js'
+import { isOpenApiReference } from '@/parse/isOpenApiReference.js'
 import type { EnumRegistry } from '@/models/EnumRegistry.js'
-import type { OpenApiParameter } from '@/models/OpenApiDocument.js'
+import type { OpenApiParameterOrRef } from '@/models/OpenApiDocument.js'
 import type { OperationParam } from '@/models/ServiceOperation.js'
 
 export type CollectedParams = {
@@ -12,13 +13,17 @@ export type CollectedParams = {
  * Splits OpenAPI parameters into path + query args with TypeScript types.
  */
 export function collectOperationParams(
-  parameters: OpenApiParameter[] | undefined,
+  parameters: OpenApiParameterOrRef[] | undefined,
   enumRegistry?: EnumRegistry,
 ): CollectedParams {
   const pathParams: OperationParam[] = []
   const queryParams: OperationParam[] = []
 
   for (const parameter of parameters ?? []) {
+    if (isOpenApiReference(parameter)) {
+      throw new Error(`Unresolved $ref: ${parameter.$ref}`)
+    }
+
     if (parameter.in !== 'path' && parameter.in !== 'query') {
       continue
     }

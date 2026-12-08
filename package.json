@@ -1,6 +1,6 @@
 {
   "name": "typescript-model-codegen",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Generate a typed TypeScript API client from an OpenAPI 3 JSON document.",
   "license": "MIT",
   "repository": {
@@ -29,7 +29,8 @@
   "files": [
     "dist",
     "templates",
-    "LICENSE"
+    "LICENSE",
+    "CHANGELOG.md"
   ],
   "keywords": [
     "openapi",

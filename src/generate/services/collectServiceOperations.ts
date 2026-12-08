@@ -5,6 +5,8 @@ import { resolveOperationResponseType } from '@/generate/services/resolveOperati
 import { resolveTypeReference } from '@/generate/services/resolveTypeReference.js'
 import { toOperationMethodName } from '@/generate/services/toOperationMethodName.js'
 import { buildEnumRegistry } from '@/generate/types/buildEnumRegistry.js'
+import { isOpenApiReference } from '@/parse/isOpenApiReference.js'
+import { resolveOpenApiDocument } from '@/parse/resolveOpenApiDocument.js'
 import type { OpenApiDocument } from '@/models/OpenApiDocument.js'
 import type { HttpMethod, ServiceOperation } from '@/models/ServiceOperation.js'
 
@@ -14,11 +16,12 @@ const HTTP_METHODS: HttpMethod[] = ['get', 'put', 'post', 'delete', 'patch']
  * Walks OpenAPI paths into flat service operations with domain, method names, and types.
  */
 export function collectServiceOperations(document: OpenApiDocument): ServiceOperation[] {
+  const resolved = resolveOpenApiDocument(document)
   const operations: ServiceOperation[] = []
   const usedNamesByDomain = new Map<string, Set<string>>()
-  const enumRegistry = buildEnumRegistry(document)
+  const enumRegistry = buildEnumRegistry(resolved)
 
-  for (const [path, pathItem] of Object.entries(document.paths ?? {})) {
+  for (const [path, pathItem] of Object.entries(resolved.paths ?? {})) {
     if (pathItem === undefined) {
       continue
     }
@@ -34,7 +37,12 @@ export function collectServiceOperations(document: OpenApiDocument): ServiceOper
       const methodName = uniquifyMethodName(domain, baseName, usedNamesByDomain)
       const { pathParams, queryParams } = collectOperationParams(operation.parameters, enumRegistry)
 
-      const bodySchema = extractJsonContentSchema(operation.requestBody?.content)
+      const requestBody = operation.requestBody
+      if (requestBody !== undefined && isOpenApiReference(requestBody)) {
+        throw new Error(`Unresolved $ref: ${requestBody.$ref}`)
+      }
+
+      const bodySchema = extractJsonContentSchema(requestBody?.content)
       const body =
         bodySchema !== undefined ? resolveTypeReference(bodySchema, enumRegistry) : undefined
 

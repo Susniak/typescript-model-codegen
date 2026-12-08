@@ -4,7 +4,7 @@ Generate a typed TypeScript client from an OpenAPI 3 JSON document.
 
 Point it at a spec. It writes an `ApiClient` with one class per tag, one method per operation, and one type per schema. The client calls the global `fetch`. After generation your app does not import this package: keep the generator as a dev dependency, commit the output or regenerate it in CI, and import the folder it wrote.
 
-Version **0.0.2** is the current release. Node.js 20 or newer runs the generator. The generated client needs TypeScript 5 or newer. The package is [MIT](./LICENSE) licensed and ESM-only.
+Version **0.0.3** is the current release. Node.js 20 or newer runs the generator. The generated client needs TypeScript 5 or newer. The package is [MIT](./LICENSE) licensed and ESM-only. Changes are listed in [CHANGELOG.md](./CHANGELOG.md).
 
 The generator reads a local spec file or fetches an `http`/`https` URL you set. It reads its own templates and the config file, then writes only inside `outDir`. It does not run on install. Importing the package does not touch the network or the output directory.
 
@@ -399,7 +399,7 @@ The snapshot's `headers` object is a copy. Mutating it does not change the clien
 - Query values `null` and `undefined` are left off the URL. Anything else is sent with `String(value)`, so query parameters should be strings, numbers, or booleans.
 - Path parameters go through `encodeURIComponent`.
 - `credentials` is `include`, so a browser sends cookies for `baseUrl`.
-- A success status with no JSON body, including `204`, resolves to `void`.
+- A success status with no JSON body, including `204`, resolves to `void`. When an operation has several `2xx` responses, the return type is a union of those results (`Pet | void`).
 - Any other success response must be JSON. The client returns `response.json()` typed as the spec says.
 - A failed response throws `Error`. A JSON body `{ "error": "..." }` becomes that string. Otherwise the message is `Request failed (404)` with the status code.
 
@@ -413,7 +413,7 @@ There is no runtime validation. The types describe the spec. The values are what
 
 **Arguments, in this order.**
 
-1. Path parameters, always required, in spec order.
+1. Path parameters, always required, in spec order. Parameters declared on the path item come first. An operation parameter with the same name and location replaces the path-item one.
 2. The JSON body, when the operation has one.
 3. One object for the query parameters. That object is optional when every query parameter is optional.
 
@@ -432,7 +432,7 @@ Relative imports in the output use a `.js` extension (`from './helpers/index.js'
 - OpenAPI 3, as JSON.
 - `openapi`, `info.title`, and `info.version` as strings.
 - Models under `components.schemas`.
-- `$ref` values of the form `#/components/schemas/Pet`. Any other `$ref` stops the run with `Unsupported schema $ref`.
+- Schema `$ref` values of the form `#/components/schemas/Pet`. Parameters, request bodies, and responses may use `#/components/parameters/…`, `#/components/requestBodies/…`, and `#/components/responses/…`. Those references are resolved before types are generated, and a parameter on the path item applies to every operation on that path. A missing target stops the run with `Unresolved $ref`. A cycle stops the run with `Cyclic $ref`. Any other `$ref` stops the run with `Unsupported schema $ref` or `Unsupported $ref`.
 - Operations on `get`, `put`, `post`, `delete`, or `patch`.
 - A JSON schema on the bodies and success payloads you want typed. `application/json` is preferred. Another media type is used only when JSON is absent, and the body is still sent as JSON.
 - A tag on each operation when the class name matters.
@@ -453,7 +453,7 @@ Relative imports in the output use a `.js` extension (`from './helpers/index.js'
 
 `format` (`date-time`, `uuid`, and the rest) stays `string` or `number`. A `default` makes the property required in the type, because the server is telling you the value will be present.
 
-This version skips header and cookie parameters, `head`, `options`, `trace`, `servers`, security schemes, callbacks, webhooks, and links. `discriminator` does not narrow a union. Error payloads are not typed. The first JSON success response in the `2xx` range is the return type.
+This version skips header and cookie parameters, `head`, `options`, `trace`, `servers`, security schemes, callbacks, webhooks, and links. `discriminator` does not narrow a union. Error payloads are not typed. Every success response in the `2xx` range contributes to the return type: JSON payloads are unioned in status-code order, and a status with no JSON body, including `204`, contributes `void`.
 
 ## License
 

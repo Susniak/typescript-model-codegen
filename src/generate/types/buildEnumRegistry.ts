@@ -1,15 +1,19 @@
 import { enumValuesKey } from '@/generate/types/enumValuesKey.js'
 import { toPascalCase } from '@/generate/services/toPascalCase.js'
+import { isOpenApiReference } from '@/parse/isOpenApiReference.js'
+import { resolveOpenApiDocument } from '@/parse/resolveOpenApiDocument.js'
 import type { EnumRegistry } from '@/models/EnumRegistry.js'
 import type { JsonSchema } from '@/models/JsonSchema.js'
 import type { OpenApiDocument } from '@/models/OpenApiDocument.js'
 
 /**
  * Collects enums from `components.schemas` (top-level + nested fields) and path/query
- * parameters. Identical value sets share one type name (no duplicates).
+ * parameters, including parameters inherited from the path item. Identical value sets
+ * share one type name.
  */
 export function buildEnumRegistry(document: OpenApiDocument): EnumRegistry {
-  const schemas = document.components?.schemas ?? {}
+  const resolved = resolveOpenApiDocument(document)
+  const schemas = resolved.components?.schemas ?? {}
   const registry: EnumRegistry = {
     nameByValuesKey: new Map(),
     definitions: new Map(),
@@ -41,7 +45,7 @@ export function buildEnumRegistry(document: OpenApiDocument): EnumRegistry {
   }
 
   // Operation parameters (path/query) — often repeat schema field enums.
-  for (const pathItem of Object.values(document.paths ?? {})) {
+  for (const pathItem of Object.values(resolved.paths ?? {})) {
     if (pathItem === undefined) {
       continue
     }
@@ -51,6 +55,9 @@ export function buildEnumRegistry(document: OpenApiDocument): EnumRegistry {
         continue
       }
       for (const parameter of operation.parameters) {
+        if (isOpenApiReference(parameter)) {
+          throw new Error(`Unresolved $ref: ${parameter.$ref}`)
+        }
         if (parameter.in !== 'path' && parameter.in !== 'query') {
           continue
         }
