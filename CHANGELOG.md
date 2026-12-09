@@ -4,6 +4,41 @@ All notable changes to this package are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.0.0] - 2026-12-09
+
+First stable release.
+
+### Added
+
+- `ClientConfig.credentials` sets the fetch credentials mode. Omitted means `include`.
+- `ClientConfig.fetch` sets the fetch implementation for one client. Omitted means the global `fetch` at call time.
+- A response that `ApiFetch` does not return throws `ApiError` with `status`, `headers`, and `body`. A JSON body `{ "error": "..." }` is still the error message when `error` is a non-empty string.
+- Query parameters whose schema is an array are typed as that array. With `style: form` and `explode: true` (the default), values are sent as repeated keys (`tags=a&tags=b`). `explode: false` sends one comma-separated value.
+- A `text/*` request body is a `string` and is sent as text. `application/octet-stream` is a `Blob`.
+- `--check` builds the client in memory, compares it with `outDir`, and exits 1 when they differ. It does not write.
+
+### Changed
+
+- A request body whose content type is not JSON, text, or `application/octet-stream` stops generation. `multipart/form-data` is not supported yet.
+- Generated files no longer include a timestamp. An unchanged spec leaves the output byte-for-byte the same.
+- Calls with no body do not send `Content-Type`.
+- A JSON success response with no schema is `unknown`.
+
+### Fixed
+
+- Success responses use the same media types as request bodies. `application/json` and any `+json` type are parsed as JSON, `text/*` is a string, and `application/octet-stream` is a `Blob`. Any other success content type stops generation.
+- Among JSON entries that have a schema, `application/json` wins, then the first `+json` type. JSON with no schema does not block text or `application/octet-stream`.
+- `2XX` counts as a success status. When the spec documents no success status, the `default` response is the return type. A documented success leaves `default` out of that type.
+- `allOf`, `oneOf`, and `anyOf` keep `properties`, `required`, and `additionalProperties` written on the same schema.
+- An index signature beside named fields is a union of the map type and those field types. `{ "type": "object", "additionalProperties": false }` with no fields is `Record<string, never>`.
+- A query parameter with no schema is `string | number | boolean | null`.
+- A schema name or path parameter that is not a TypeScript identifier stops generation. A query name that is not an identifier is quoted.
+- A tag or path segment that is not a TypeScript class name stops generation. A path segment that becomes nothing still uses `Default`.
+- `operationId` values `constructor`, `rebindFetch`, `fetch`, `config`, and `createFetch` use the path name instead of overriding the service class.
+- A `{name}` in the path with no `path` parameter stops generation.
+- An object query schema stops generation.
+- A path item `$ref` stops generation instead of dropping that path.
+
 ## [0.0.3] - 2026-12-08
 
 ### Added

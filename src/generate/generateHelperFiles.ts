@@ -1,3 +1,4 @@
+import { renderApiErrorFile } from '@/generate/helpers/renderApiErrorFile.js'
 import { renderApiFetchFile } from '@/generate/helpers/renderApiFetchFile.js'
 import { renderApiFetchRequestFile } from '@/generate/helpers/renderApiFetchRequestFile.js'
 import { renderBaseServiceFile } from '@/generate/helpers/renderBaseServiceFile.js'
@@ -8,27 +9,31 @@ import type { GeneratedFile } from '@/models/GeneratedFile.js'
 /**
  * Emits shared helpers under `helpers/` plus `helpers/index.ts`.
  */
-export function generateHelperFiles(generatedAt: Date): GeneratedFile[] {
+export function generateHelperFiles(): GeneratedFile[] {
   return [
     {
       relativePath: 'helpers/ClientConfig.ts',
-      contents: renderClientConfigFile(generatedAt),
+      contents: renderClientConfigFile(),
     },
     {
       relativePath: 'helpers/ApiFetchRequest.ts',
-      contents: renderApiFetchRequestFile(generatedAt),
+      contents: renderApiFetchRequestFile(),
+    },
+    {
+      relativePath: 'helpers/ApiError.ts',
+      contents: renderApiErrorFile(),
     },
     {
       relativePath: 'helpers/ApiFetch.ts',
-      contents: renderApiFetchFile(generatedAt),
+      contents: renderApiFetchFile(),
     },
     {
       relativePath: 'helpers/BaseService.ts',
-      contents: renderBaseServiceFile(generatedAt),
+      contents: renderBaseServiceFile(),
     },
     {
       relativePath: 'helpers/index.ts',
-      contents: renderHelpersIndexFile(generatedAt),
+      contents: renderHelpersIndexFile(),
     },
   ]
 }

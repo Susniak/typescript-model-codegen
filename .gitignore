@@ -3,3 +3,6 @@ node_modules
 *.tgz
 generated/**
 !generated/.gitkeep
+
+# Local npm token for this repo. Never commit.
+.npmrc

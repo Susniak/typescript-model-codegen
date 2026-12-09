@@ -8,18 +8,18 @@ import type { OpenApiDocument } from '@/models/OpenApiDocument.js'
 /**
  * Emits root `ApiClient.ts` and package `index.ts`.
  */
-export function generateClientFiles(document: OpenApiDocument, generatedAt: Date): GeneratedFile[] {
+export function generateClientFiles(document: OpenApiDocument): GeneratedFile[] {
   const operations = collectServiceOperations(document)
   const domains = [...groupOperationsByDomain(operations).keys()]
 
   return [
     {
       relativePath: 'ApiClient.ts',
-      contents: renderApiClientFile(domains, generatedAt),
+      contents: renderApiClientFile(domains),
     },
     {
       relativePath: 'index.ts',
-      contents: renderRootIndexFile(domains, generatedAt),
+      contents: renderRootIndexFile(domains),
     },
   ]
 }

@@ -2,8 +2,8 @@ import { renderGeneratedFileHeader } from '@/generate/renderGeneratedFileHeader.
 import { renderNamedTemplate } from '@/generate/template/renderTemplate.js'
 
 /** Shared client configuration object passed into every domain service. */
-export function renderClientConfigFile(generatedAt: Date): string {
+export function renderClientConfigFile(): string {
   return renderNamedTemplate('helpers/ClientConfig.tmpl', {
-    header: renderGeneratedFileHeader(generatedAt),
+    header: renderGeneratedFileHeader(),
   })
 }

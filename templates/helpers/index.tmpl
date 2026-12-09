@@ -1,7 +1,13 @@
 {{header}}
 
 export type { ClientConfig, ClientHeaders, GetClientHeaders, SetClientConfig } from './ClientConfig.js'
-export type { ApiFetchHttpMethod, ApiFetchQueryValue, ApiFetchRequest } from './ApiFetchRequest.js'
+export type {
+  ApiFetchHttpMethod,
+  ApiFetchQueryValue,
+  ApiFetchRequest,
+  ApiFetchResponseEncoding,
+} from './ApiFetchRequest.js'
+export { ApiError } from './ApiError.js'
 export type { ApiFetcher, ApiFetchConstructor, ApiClientAccessor } from './ApiFetch.js'
 export { ApiFetch } from './ApiFetch.js'
 export { BaseService } from './BaseService.js'

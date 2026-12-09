@@ -1,3 +1,4 @@
+import { formatPropertyKey } from '@/generate/types/formatPropertyKey.js'
 import {
   aliasConflictingTypeName,
   rewriteConflictingTypeText,
@@ -13,11 +14,7 @@ import type { ServiceOperation, TypeReference } from '@/models/ServiceOperation.
  * Renders one domain service file extending `BaseService`.
  * Methods call `this.fetch.request<…>(…)`.
  */
-export function renderServiceClassFile(
-  domain: string,
-  operations: ServiceOperation[],
-  generatedAt: Date,
-): string {
+export function renderServiceClassFile(domain: string, operations: ServiceOperation[]): string {
   const typeRefs = collectOperationTypeRefs(operations).map((ref) => {
     const alias = aliasConflictingTypeName(domain, ref)
     return {
@@ -28,7 +25,7 @@ export function renderServiceClassFile(
   const methods = operations.map((operation) => buildMethodContext(domain, operation))
 
   return renderNamedTemplate('services/ServiceClass.tmpl', {
-    header: renderGeneratedFileHeader(generatedAt),
+    header: renderGeneratedFileHeader(),
     typeRefs,
     domain,
     methods,
@@ -57,14 +54,14 @@ function buildMethodArgs(domain: string, operation: ServiceOperation): Array<{ c
   }
 
   if (operation.body !== undefined) {
-    parts.push({ code: `body: ${formatTypeReference(domain, operation.body)}` })
+    parts.push({ code: `body: ${formatTypeReference(domain, operation.body.type)}` })
   }
 
   if (operation.queryParams.length > 0) {
     const fields = operation.queryParams
       .map(
         (param) =>
-          `${param.name}${param.required ? '' : '?'}: ${formatTypeReference(domain, param.type)}`,
+          `${formatPropertyKey(param.name)}${param.required ? '' : '?'}: ${formatTypeReference(domain, param.type)}`,
       )
       .join('; ')
     const allOptional = operation.queryParams.every((param) => !param.required)
@@ -82,11 +79,23 @@ function buildRequestObjectFields(operation: ServiceOperation): string[] {
 
   if (operation.queryParams.length > 0) {
     fields.push('query')
+    const commaSeparated = operation.queryParams
+      .filter((param) => param.commaSeparated === true)
+      .map((param) => JSON.stringify(param.name))
+    if (commaSeparated.length > 0) {
+      fields.push(`commaSeparatedQuery: [${commaSeparated.join(', ')}]`)
+    }
   }
 
   if (operation.body !== undefined) {
     fields.push('body')
+    if (operation.body.encoding !== 'json' || operation.body.contentType !== 'application/json') {
+      fields.push(`contentType: '${operation.body.contentType}'`)
+    }
   }
+
+  const encodings = operation.responseEncodings.map((encoding) => `'${encoding}'`).join(', ')
+  fields.push(`responseEncodings: [${encodings}]`)
 
   return fields
 }

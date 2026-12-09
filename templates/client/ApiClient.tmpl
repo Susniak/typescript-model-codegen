@@ -16,6 +16,8 @@ export class ApiClient {
       Fetch: config.Fetch,
       headers: config.headers !== undefined ? { ...config.headers } : undefined,
       getHeaders: config.getHeaders,
+      credentials: config.credentials,
+      fetch: config.fetch,
     }
     this.getApiClient = () => this
 {{#each domains}}
@@ -33,6 +35,8 @@ export class ApiClient {
       Fetch: this.config.Fetch,
       headers: this.config.headers !== undefined ? { ...this.config.headers } : undefined,
       getHeaders: this.config.getHeaders,
+      credentials: this.config.credentials,
+      fetch: this.config.fetch,
     }
     const next = updater(oldValues)
 
@@ -40,6 +44,8 @@ export class ApiClient {
     this.config.Fetch = next.Fetch
     this.config.headers = next.headers !== undefined ? { ...next.headers } : undefined
     this.config.getHeaders = next.getHeaders
+    this.config.credentials = next.credentials
+    this.config.fetch = next.fetch
 
 {{#each domains}}
     this.{{camelName}}.rebindFetch(this.getApiClient)

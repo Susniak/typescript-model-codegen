@@ -49,8 +49,14 @@ describe('runGenerate', () => {
 
       const index = await readFile(path.join(outDir, 'index.ts'), 'utf8')
       const note = await readFile(path.join(outDir, 'types/Note.ts'), 'utf8')
+      assert.match(index, /^\/\*\* Auto-generated — do not edit by hand\. \*\//)
+      assert.doesNotMatch(index, /Generated at/)
       assert.match(index, /export \{ ApiClient \}/)
       assert.match(note, /export type Note/)
+
+      await runGenerate({ input, outDir })
+      assert.equal(await readFile(path.join(outDir, 'index.ts'), 'utf8'), index)
+      assert.equal(await readFile(path.join(outDir, 'types/Note.ts'), 'utf8'), note)
     } finally {
       await rm(parent, { recursive: true, force: true })
     }
@@ -157,7 +163,231 @@ describe('runGenerate', () => {
         service,
         /updatePet\(petId: string, body: Pet, query\?: \{ status\?: PetStatus; sort\?: ParamSort \}\): Promise<Pet>/,
       )
+      assert.match(service, /responseEncodings: \['json', 'empty'\]/)
+      assert.match(service, /responseEncodings: \['json'\]/)
       assert.match(sort, /export type ParamSort = "asc" \| "desc"/)
+      assert.doesNotMatch(service, /contentType/)
+    } finally {
+      await rm(parent, { recursive: true, force: true })
+    }
+  })
+
+  it('types array query parameters and non-json bodies', async () => {
+    const service = await runSpec({
+      openapi: '3.0.3',
+      info: { title: 'Pets', version: '1.0.0' },
+      paths: {
+        '/pets': {
+          get: {
+            operationId: 'listPets',
+            tags: ['Pets'],
+            parameters: [
+              {
+                name: 'tags',
+                in: 'query',
+                schema: { type: 'array', items: { type: 'string' } },
+              },
+              {
+                name: 'ids',
+                in: 'query',
+                explode: false,
+                schema: { type: 'array', items: { type: 'integer' } },
+              },
+            ],
+            responses: { '204': { description: 'empty' } },
+          },
+        },
+        '/labels': {
+          get: {
+            operationId: 'listLabels',
+            tags: ['Pets'],
+            parameters: [
+              {
+                name: 'labels',
+                in: 'query',
+                schema: { $ref: '#/components/schemas/Labels' },
+              },
+            ],
+            responses: { '204': { description: 'empty' } },
+          },
+        },
+        '/notes': {
+          post: {
+            operationId: 'createNote',
+            tags: ['Pets'],
+            requestBody: {
+              required: true,
+              content: { 'text/plain': { schema: { type: 'string' } } },
+            },
+            responses: { '204': { description: 'empty' } },
+          },
+        },
+        '/files': {
+          put: {
+            operationId: 'uploadFile',
+            tags: ['Pets'],
+            requestBody: {
+              required: true,
+              content: {
+                'application/octet-stream': {
+                  schema: { type: 'string', format: 'binary' },
+                },
+              },
+            },
+            responses: { '204': { description: 'empty' } },
+          },
+        },
+        '/problems': {
+          post: {
+            operationId: 'createProblem',
+            tags: ['Pets'],
+            requestBody: {
+              required: true,
+              content: {
+                'application/problem+json': {
+                  schema: { $ref: '#/components/schemas/Problem' },
+                },
+              },
+            },
+            responses: { '204': { description: 'empty' } },
+          },
+        },
+      },
+      components: {
+        schemas: {
+          Labels: { type: 'array', items: { type: 'string' } },
+          Problem: {
+            type: 'object',
+            properties: { title: { type: 'string' } },
+            required: ['title'],
+          },
+        },
+      },
+    })
+
+    assert.match(service, /import type \{ Labels, Problem \} from '\.\.\/types\/index\.js'/)
+    const listPets = methodSource(service, 'listPets', 'uploadFile')
+    assert.match(
+      listPets,
+      /listPets\(query\?: \{ tags\?: string\[\]; ids\?: number\[\] \}\): Promise<void>/,
+    )
+    assert.match(listPets, /query,\n\s+commaSeparatedQuery: \["ids"\],/)
+    const listLabels = methodSource(service, 'listLabels', 'listPets')
+    assert.match(listLabels, /listLabels\(query\?: \{ labels\?: Labels \}\): Promise<void>/)
+    assert.doesNotMatch(listLabels, /commaSeparatedQuery/)
+    assert.match(methodSource(service, 'createNote', 'createProblem'), /createNote\(body: string\)/)
+    assert.match(methodSource(service, 'createNote', 'createProblem'), /contentType: 'text\/plain'/)
+    assert.match(methodSource(service, 'uploadFile', undefined), /uploadFile\(body: Blob\)/)
+    assert.match(
+      methodSource(service, 'uploadFile', undefined),
+      /contentType: 'application\/octet-stream'/,
+    )
+    assert.match(
+      methodSource(service, 'createProblem', 'listLabels'),
+      /createProblem\(body: Problem\)/,
+    )
+    assert.match(
+      methodSource(service, 'createProblem', 'listLabels'),
+      /contentType: 'application\/problem\+json'/,
+    )
+  })
+
+  it('stops when an array query parameter cannot be serialized', async () => {
+    await assert.rejects(
+      () =>
+        runSpec({
+          openapi: '3.0.3',
+          info: { title: 'Pets', version: '1.0.0' },
+          paths: {
+            '/pets': {
+              get: {
+                tags: ['Pets'],
+                parameters: [
+                  {
+                    name: 'tags',
+                    in: 'query',
+                    style: 'spaceDelimited',
+                    schema: { type: 'array', items: { type: 'string' } },
+                  },
+                ],
+                responses: { '204': { description: 'empty' } },
+              },
+            },
+          },
+        }),
+      /Unsupported query parameter style for "tags": spaceDelimited/,
+    )
+
+    await assert.rejects(
+      () =>
+        runSpec({
+          openapi: '3.0.3',
+          info: { title: 'Pets', version: '1.0.0' },
+          paths: {
+            '/pets': {
+              get: {
+                tags: ['Pets'],
+                parameters: [
+                  {
+                    name: 'tags',
+                    in: 'query',
+                    schema: { type: 'array', items: { type: 'object' } },
+                  },
+                ],
+                responses: { '204': { description: 'empty' } },
+              },
+            },
+          },
+        }),
+      /Unsupported query parameter "tags": array items must be strings, numbers, or booleans/,
+    )
+  })
+
+  it('stops when a request body is not json, text, or octet-stream', async () => {
+    await assert.rejects(
+      () =>
+        runSpec({
+          openapi: '3.0.3',
+          info: { title: 'Pets', version: '1.0.0' },
+          paths: {
+            '/pets': {
+              post: {
+                tags: ['Pets'],
+                requestBody: {
+                  content: { 'multipart/form-data': { schema: { type: 'object' } } },
+                },
+                responses: { '204': { description: 'empty' } },
+              },
+            },
+          },
+        }),
+      /Unsupported request body content type: multipart\/form-data/,
+    )
+  })
+
+  it('checks outDir in memory and does not repair a drift', async () => {
+    const parent = await mkdtemp(path.join(os.tmpdir(), 'codegen-run-check-'))
+    const input = path.join(parent, 'openapi.json')
+    const outDir = path.join(parent, 'generated')
+    const notePath = path.join(outDir, 'types/Note.ts')
+    try {
+      await writeFile(input, JSON.stringify(spec))
+      await runGenerate({ input, outDir })
+      await writeFile(path.join(outDir, '.gitkeep'), '')
+      await runGenerate({ input, outDir }, { check: true })
+
+      const edited = `${await readFile(notePath, 'utf8')}\n// edited\n`
+      await writeFile(notePath, edited)
+      await assert.rejects(
+        () => runGenerate({ input, outDir }, { check: true }),
+        /changed types\/Note\.ts/,
+      )
+      assert.equal(await readFile(notePath, 'utf8'), edited)
+
+      await writeFile(notePath, edited.replace('\n// edited\n', ''))
+      await writeFile(path.join(outDir, 'extra.ts'), 'leftover')
+      await assert.rejects(() => runGenerate({ input, outDir }, { check: true }), /extra extra\.ts/)
+      assert.equal(await readFile(path.join(outDir, 'extra.ts'), 'utf8'), 'leftover')
     } finally {
       await rm(parent, { recursive: true, force: true })
     }
@@ -183,10 +413,98 @@ describe('runGenerate', () => {
         }),
       )
 
-      await assert.rejects(() => runGenerate({ input, outDir }), /Path escapes the directory/)
+      await assert.rejects(
+        () => runGenerate({ input, outDir }),
+        /Schema name "\.\.\/\.\.\/outside" is not a TypeScript type name/,
+      )
       assert.equal(await readFile(outside, 'utf8'), 'untouched')
     } finally {
       await rm(parent, { recursive: true, force: true })
     }
   })
+
+  it('quotes a query name that is not an identifier', async () => {
+    const service = await runSpec({
+      openapi: '3.0.3',
+      info: { title: 'Pets', version: '1.0.0' },
+      paths: {
+        '/pets': {
+          get: {
+            operationId: 'listPets',
+            tags: ['Pets'],
+            parameters: [{ name: 'dry-run', in: 'query', schema: { type: 'boolean' } }],
+            responses: { '204': { description: 'empty' } },
+          },
+        },
+      },
+    })
+
+    assert.match(service, /listPets\(query\?: \{ "dry-run"\?: boolean \}\): Promise<void>/)
+    assert.match(service, /responseEncodings: \['empty'\]/)
+  })
+
+  it('stops when a path parameter or schema name is not a TypeScript identifier', async () => {
+    await assert.rejects(
+      () =>
+        runSpec({
+          openapi: '3.0.3',
+          info: { title: 'Pets', version: '1.0.0' },
+          paths: {
+            '/pets/{dry-run}': {
+              get: {
+                tags: ['Pets'],
+                parameters: [
+                  { name: 'dry-run', in: 'path', required: true, schema: { type: 'string' } },
+                ],
+                responses: { '204': { description: 'empty' } },
+              },
+            },
+          },
+        }),
+      /Path parameter "dry-run" is not a TypeScript argument name/,
+    )
+
+    await assert.rejects(
+      () =>
+        runSpec({
+          openapi: '3.0.3',
+          info: { title: 'Pets', version: '1.0.0' },
+          paths: {
+            '/pets': {
+              get: {
+                tags: ['Pets'],
+                responses: { '204': { description: 'empty' } },
+              },
+            },
+          },
+          components: {
+            schemas: {
+              'foo-bar': { type: 'string' },
+            },
+          },
+        }),
+      /Schema name "foo-bar" is not a TypeScript type name/,
+    )
+  })
 })
+
+async function runSpec(spec: unknown): Promise<string> {
+  const parent = await mkdtemp(path.join(os.tmpdir(), 'codegen-run-'))
+  const input = path.join(parent, 'openapi.json')
+  const outDir = path.join(parent, 'generated')
+  try {
+    await writeFile(input, JSON.stringify(spec))
+    await runGenerate({ input, outDir })
+    return await readFile(path.join(outDir, 'services/Pets.ts'), 'utf8')
+  } finally {
+    await rm(parent, { recursive: true, force: true })
+  }
+}
+
+function methodSource(source: string, name: string, next: string | undefined): string {
+  const start = source.indexOf(`${name}(`)
+  const end = next === undefined ? source.length : source.indexOf(`${next}(`)
+  assert.ok(start >= 0, `missing ${name}`)
+  assert.ok(end > start, `missing ${next ?? 'end'} after ${name}`)
+  return source.slice(start, end)
+}

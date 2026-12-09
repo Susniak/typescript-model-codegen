@@ -1,0 +1,674 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Edge Cases",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "get",
+        "responses": {
+          "204": { "description": "empty" }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Health" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/{tenant}/ping": {
+      "get": {
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "204": { "description": "pong" }
+        }
+      }
+    },
+    "/order-items/{sku}": {
+      "get": {
+        "tags": ["order-items"],
+        "operationId": "getOrderItem",
+        "parameters": [
+          {
+            "name": "sku",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": { "$ref": "#/components/responses/Named" }
+        }
+      }
+    },
+    "/catalog/{itemId}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ItemId" },
+        {
+          "name": "locale",
+          "in": "query",
+          "schema": { "type": "string" }
+        }
+      ],
+      "get": {
+        "tags": ["Catalog"],
+        "operationId": "getCatalogItem",
+        "parameters": [
+          {
+            "name": "locale",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string", "enum": ["en", "pl"] }
+          }
+        ],
+        "responses": {
+          "200": { "$ref": "#/components/responses/Named" }
+        }
+      }
+    },
+    "/invoices": {
+      "post": {
+        "tags": ["Billing", "Legacy"],
+        "operationId": "createInvoice",
+        "summary": "Create an invoice",
+        "requestBody": { "$ref": "#/components/requestBodies/Invoice" },
+        "responses": {
+          "200": { "$ref": "#/components/responses/Named" }
+        }
+      }
+    },
+    "/widgets": {
+      "head": {
+        "tags": ["Widget"],
+        "responses": { "200": { "description": "headers" } }
+      },
+      "options": {
+        "tags": ["Widget"],
+        "responses": { "200": { "description": "options" } }
+      },
+      "trace": {
+        "tags": ["Widget"],
+        "responses": { "200": { "description": "trace" } }
+      },
+      "post": {
+        "tags": ["Widget"],
+        "operationId": "createWidget",
+        "summary": "Fetch */ a widget\n  now",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/vnd.api+json": {
+              "schema": { "$ref": "#/components/schemas/Problem" }
+            },
+            "application/json; charset=utf-8": {
+              "schema": { "$ref": "#/components/schemas/Widget" }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "stored without a body" },
+          "200": {
+            "description": "stored",
+            "content": {
+              "application/vnd.api+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              },
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Widget" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/widgets/{widgetId}": {
+      "parameters": [
+        {
+          "name": "widgetId",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string" }
+        }
+      ],
+      "get": {
+        "tags": ["Widget"],
+        "operationId": "getWidget",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "session",
+            "in": "cookie",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "dry-run",
+            "in": "query",
+            "schema": { "type": "boolean" }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": { "type": "string", "enum": ["alpha", "beta"] }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "integer" }
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "schema": { "type": "boolean" }
+          },
+          {
+            "name": "tags",
+            "in": "query",
+            "schema": { "type": "array", "items": { "type": "string" } }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "style": "form",
+            "explode": false,
+            "schema": { "$ref": "#/components/schemas/IdList" }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": { "type": "string", "nullable": true }
+          },
+          {
+            "name": "raw",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "one widget",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Widget" }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["Widget"],
+        "operationId": "replaceWidget",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/Widget" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "created",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Widget" }
+              }
+            }
+          },
+          "200": {
+            "description": "replaced",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Widget" }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": ["Widget"],
+        "operationId": "patchWidget",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "text/csv; charset=utf-8": { "schema": { "type": "string" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "csv",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Widget"],
+        "operationId": "deleteWidget",
+        "responses": {
+          "204": { "description": "gone" }
+        }
+      }
+    },
+    "/widgets/{widgetId}/file": {
+      "put": {
+        "tags": ["Widget"],
+        "operationId": "uploadWidget",
+        "parameters": [
+          {
+            "name": "widgetId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "note",
+            "in": "query",
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": { "schema": { "type": "string", "format": "binary" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "stored",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Widget" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/widgets/{widgetId}/download": {
+      "get": {
+        "tags": ["Widget"],
+        "operationId": "downloadWidget",
+        "parameters": [
+          {
+            "name": "widgetId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "bytes",
+            "content": { "application/octet-stream": {} }
+          }
+        }
+      }
+    },
+    "/widgets/search": {
+      "get": {
+        "tags": ["Widget"],
+        "operationId": "searchWidgets",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": { "type": "integer" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "untyped json",
+            "content": { "application/json": {} }
+          }
+        }
+      }
+    },
+    "/widgets/problem": {
+      "post": {
+        "tags": ["Widget"],
+        "operationId": "createProblem",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/problem+json": {
+              "schema": { "$ref": "#/components/schemas/Problem" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "problem",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/widgets/typed-problem": {
+      "post": {
+        "tags": ["Widget"],
+        "operationId": "createTypedProblem",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {},
+            "application/problem+json": {
+              "schema": { "$ref": "#/components/schemas/Problem" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "problem",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/widgets/range": {
+      "get": {
+        "tags": ["Widget"],
+        "operationId": "listByRange",
+        "responses": {
+          "2XX": {
+            "description": "range",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Widget" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/widgets/fallback": {
+      "get": {
+        "tags": ["Widget"],
+        "operationId": "getFallback",
+        "responses": {
+          "404": { "description": "missing" },
+          "default": {
+            "description": "fallback",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Widget" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/widgets/a": {
+      "get": {
+        "tags": ["Widget"],
+        "operationId": "listWidgets",
+        "summary": "First",
+        "responses": { "204": { "description": "empty" } }
+      }
+    },
+    "/widgets/b": {
+      "get": {
+        "tags": ["Widget"],
+        "operationId": "listWidgets",
+        "summary": "   ",
+        "responses": { "204": { "description": "empty" } }
+      }
+    },
+    "/widgets/c": {
+      "get": {
+        "tags": ["Widget"],
+        "operationId": "listWidgets",
+        "summary": "Third */ note",
+        "responses": { "204": { "description": "empty" } }
+      }
+    },
+    "/copies/{id}": {
+      "get": {
+        "tags": ["Widget"],
+        "operationId": "get-widget",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": { "204": { "description": "empty" } }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "ItemId": {
+        "name": "itemId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string" }
+      }
+    },
+    "requestBodies": {
+      "Invoice": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Named" }
+          }
+        }
+      }
+    },
+    "responses": {
+      "Named": {
+        "description": "A named thing",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Named" }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Label": {
+        "type": "string",
+        "enum": ["alpha", "beta"]
+      },
+      "WidgetStatus": {
+        "type": "object",
+        "properties": { "ok": { "type": "boolean" } }
+      },
+      "WidgetStatus2": {
+        "type": "object",
+        "properties": { "ok": { "type": "boolean" } }
+      },
+      "IdList": {
+        "type": "array",
+        "items": { "type": "integer" }
+      },
+      "Named": {
+        "type": "object",
+        "required": ["name"],
+        "properties": { "name": { "type": "string" } }
+      },
+      "Problem": {
+        "type": "object",
+        "required": ["title"],
+        "properties": { "title": { "type": "string" } }
+      },
+      "Health": {
+        "type": "object",
+        "required": ["status"],
+        "properties": {
+          "status": { "type": "string", "enum": ["ok", "down"] }
+        }
+      },
+      "Widget": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "type": "integer" },
+          "name": { "type": "string" },
+          "notes": { "type": "string", "nullable": true },
+          "code": { "type": ["string", "null"] },
+          "count": { "type": "integer", "default": 0 },
+          "kind": { "type": "string", "enum": ["alpha", "beta"] },
+          "flag": { "const": true },
+          "status": { "type": "string", "enum": ["open", "closed"] },
+          "tags": { "type": "array", "items": { "type": "string" } },
+          "pair": {
+            "type": "array",
+            "items": [{ "type": "string" }, { "type": "integer" }]
+          },
+          "content-type": { "type": "string" },
+          "class": { "type": "string" },
+          "extra": {}
+        }
+      },
+      "ScoreBag": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "type": "integer" },
+          "name": { "type": "string" }
+        },
+        "additionalProperties": { "type": "string" }
+      },
+      "OpenBag": {
+        "type": "object",
+        "properties": { "id": { "type": "integer" } },
+        "additionalProperties": true
+      },
+      "EmptyClosed": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "StringMap": {
+        "type": "object",
+        "additionalProperties": { "type": "string" }
+      },
+      "WidgetMap": {
+        "type": "object",
+        "additionalProperties": { "$ref": "#/components/schemas/Widget" }
+      },
+      "Loose": { "type": "object" },
+      "Node": {
+        "type": "object",
+        "properties": {
+          "child": { "$ref": "#/components/schemas/Node" },
+          "children": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Node" }
+          }
+        }
+      },
+      "Box": {
+        "type": "object",
+        "properties": { "lid": { "$ref": "#/components/schemas/Lid" } }
+      },
+      "Lid": {
+        "type": "object",
+        "properties": { "box": { "$ref": "#/components/schemas/Box" } }
+      },
+      "Shape": {
+        "allOf": [{ "$ref": "#/components/schemas/Named" }],
+        "required": ["extra", "ghost"],
+        "properties": { "extra": { "type": "string" } }
+      },
+      "Choice": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/Named" },
+          { "$ref": "#/components/schemas/Widget" }
+        ],
+        "required": ["kind"],
+        "properties": { "kind": { "type": "string" } }
+      },
+      "AnyMix": {
+        "anyOf": [{ "type": "string" }, { "type": "integer" }]
+      },
+      "UnionArray": {
+        "type": "array",
+        "items": { "oneOf": [{ "type": "string" }, { "type": "number" }] }
+      },
+      "UntypedList": { "type": "array" },
+      "NumericCode": { "enum": [1, 2] },
+      "MaybeA": { "enum": ["a", null], "nullable": true },
+      "Nothing": { "const": null },
+      "Multi": { "type": ["string", "number", "null"] },
+      "Opaque": { "type": "foo" },
+      "NullOnly": { "type": "null" },
+      "NullObject": {
+        "type": "null",
+        "properties": { "a": { "type": "string" } }
+      },
+      "OnlyMeta": {
+        "allOf": [{ "description": "meta", "title": "T" }]
+      },
+      "TaggedName": {
+        "allOf": [{ "$ref": "#/components/schemas/Named" }],
+        "type": "string"
+      },
+      "PrimitiveSibling": {
+        "allOf": [{ "$ref": "#/components/schemas/Named" }],
+        "type": ["string", "boolean"],
+        "properties": { "extra": { "type": "string" } },
+        "required": ["extra"],
+        "items": { "type": "integer" },
+        "additionalProperties": { "type": "string" }
+      },
+      "WithDefault": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "allOf": [{ "type": "string" }, { "default": "auto" }]
+          }
+        }
+      },
+      "TupleEnum": {
+        "type": "array",
+        "items": [
+          { "type": "string", "enum": ["left", "right"] },
+          { "type": "string" }
+        ]
+      },
+      "MapEnum": {
+        "type": "object",
+        "additionalProperties": { "type": "string", "enum": ["on", "off"] }
+      },
+      "OneOfEnum": {
+        "oneOf": [{ "type": "string", "enum": ["red", "blue"] }, { "type": "string" }]
+      },
+      "WrappedUnion": {
+        "oneOf": [{ "type": ["string", "number"] }, { "$ref": "#/components/schemas/Named" }]
+      }
+    }
+  }
+}

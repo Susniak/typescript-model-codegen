@@ -1,46 +1,64 @@
-import { extractJsonContentSchema } from '@/generate/services/extractJsonContentSchema.js'
-import { resolveTypeReference } from '@/generate/services/resolveTypeReference.js'
+import { selectResponseContent } from '@/generate/services/selectResponseContent.js'
 import { isOpenApiReference } from '@/parse/isOpenApiReference.js'
 import type { EnumRegistry } from '@/models/EnumRegistry.js'
 import type { OpenApiResponseOrRef } from '@/models/OpenApiDocument.js'
-import type { TypeReference } from '@/models/ServiceOperation.js'
+import type { ResponseEncoding, TypeReference } from '@/models/ServiceOperation.js'
+
+export type ResolvedResponseType = TypeReference & {
+  /** Decoders needed for the success statuses, in the order those statuses were applied. */
+  encodings: ResponseEncoding[]
+}
 
 /**
- * Resolves every success (2xx) response into one type.
- * A status with no JSON body, including `204`, contributes `void`.
+ * Resolves every success response into one type.
+ * Numeric `2xx` statuses and the range `2XX` are successes.
+ * A status with no body, including `204`, contributes `void`.
  * Several success statuses become a union in status-code order (`Pet | void`).
+ * When nothing in that set is documented, `default` is the success body.
+ * A documented success leaves `default` out of the union.
  */
 export function resolveOperationResponseType(
   responses: Record<string, OpenApiResponseOrRef> | undefined,
   enumRegistry?: EnumRegistry,
-): TypeReference {
+): ResolvedResponseType {
   if (responses === undefined) {
-    return { text: 'unknown', refs: [] }
+    return unknownResponse()
   }
 
   const successEntries = Object.entries(responses)
-    .filter(([status]) => /^2\d\d$/.test(status))
+    .filter(([status]) => isSuccessStatus(status))
     .sort(([a], [b]) => a.localeCompare(b))
 
-  if (successEntries.length === 0) {
-    return { text: 'unknown', refs: [] }
+  const entries =
+    successEntries.length > 0
+      ? successEntries
+      : responses.default !== undefined
+        ? [['default', responses.default] as const]
+        : []
+
+  if (entries.length === 0) {
+    return unknownResponse()
   }
 
   const parts: TypeReference[] = []
+  const encodings: ResponseEncoding[] = []
   const seen = new Set<string>()
 
-  for (const [status, response] of successEntries) {
+  for (const [status, response] of entries) {
     const part = resolveSuccessPart(status, response, enumRegistry)
-    if (seen.has(part.text)) {
+    if (!encodings.includes(part.encoding)) {
+      encodings.push(part.encoding)
+    }
+    if (seen.has(part.type.text)) {
       continue
     }
-    seen.add(part.text)
-    parts.push(part)
+    seen.add(part.type.text)
+    parts.push(part.type)
   }
 
   const first = parts[0]
   if (first === undefined || parts.length === 1) {
-    return first ?? { text: 'void', refs: [] }
+    return { ...(first ?? { text: 'void', refs: [] }), encodings }
   }
 
   const refs = new Set<string>()
@@ -53,6 +71,7 @@ export function resolveOperationResponseType(
   return {
     text: parts.map((part) => wrapUnionMember(part.text)).join(' | '),
     refs: [...refs].sort((a, b) => a.localeCompare(b)),
+    encodings,
   }
 }
 
@@ -60,21 +79,25 @@ function resolveSuccessPart(
   status: string,
   response: OpenApiResponseOrRef,
   enumRegistry: EnumRegistry | undefined,
-): TypeReference {
+): ReturnType<typeof selectResponseContent> {
   if (isOpenApiReference(response)) {
     throw new Error(`Unresolved $ref: ${response.$ref}`)
   }
 
   if (status === '204') {
-    return { text: 'void', refs: [] }
+    return { encoding: 'empty', type: { text: 'void', refs: [] } }
   }
 
-  const schema = extractJsonContentSchema(response.content)
-  if (schema === undefined) {
-    return { text: 'void', refs: [] }
-  }
+  return selectResponseContent(response.content, enumRegistry)
+}
 
-  return resolveTypeReference(schema, enumRegistry)
+function unknownResponse(): ResolvedResponseType {
+  return { text: 'unknown', refs: [], encodings: ['json', 'empty'] }
+}
+
+/** `200`–`299`, plus the OpenAPI range status `2XX`. */
+function isSuccessStatus(status: string): boolean {
+  return /^2\d\d$/.test(status) || /^2[Xx]{2}$/.test(status)
 }
 
 function wrapUnionMember(text: string): string {

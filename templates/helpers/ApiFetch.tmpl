@@ -1,8 +1,9 @@
 {{header}}
 
 import type { ApiClient } from '../index.js'
+import { ApiError } from './ApiError.js'
 import type { ClientConfig, ClientHeaders } from './index.js'
-import type { ApiFetchQueryValue, ApiFetchRequest } from './index.js'
+import type { ApiFetchQueryValue, ApiFetchRequest, ApiFetchResponseEncoding } from './index.js'
 
 export type ApiFetcher = {
   request<TResponse>(input: ApiFetchRequest): Promise<TResponse>
@@ -27,49 +28,179 @@ export class ApiFetch implements ApiFetcher {
   }
 
   async request<TResponse>(input: ApiFetchRequest): Promise<TResponse> {
-    const url = this.buildUrl(this.config.baseUrl, input.path, input.query)
-    const resolvedHeaders = await this.resolveHeaders(input.headers)
+    const url = this.buildUrl(
+      this.config.baseUrl,
+      input.path,
+      input.query,
+      input.commaSeparatedQuery,
+    )
+    const resolvedHeaders = await this.resolveHeaders(
+      input.headers,
+      input.body !== undefined ? (input.contentType ?? 'application/json') : undefined,
+    )
 
     const init: RequestInit = {
       method: input.method,
       headers: resolvedHeaders,
-      credentials: 'include',
+      credentials: this.config.credentials ?? 'include',
     }
 
     if (input.body !== undefined) {
-      init.body = JSON.stringify(input.body)
+      init.body = this.encodeBody(input.body, input.contentType)
     }
 
-    const response = await fetch(url, init)
-    const contentType = response.headers.get('content-type') ?? ''
-    const isJson = contentType.includes('application/json')
+    const callFetch = this.config.fetch ?? fetch
+    const response = await callFetch(url, init)
+    const encodings = new Set<ApiFetchResponseEncoding>(
+      input.responseEncodings ?? ['json', 'empty'],
+    )
+    const rawType = response.headers.get('content-type') ?? ''
+    const mediaType = this.mediaType(rawType)
 
-    if (!response.ok) {
-      let message = `Request failed (${response.status})`
-      if (isJson) {
-        try {
-          const errorBody = (await response.json()) as { error?: string }
-          if (typeof errorBody.error === 'string' && errorBody.error !== '') {
-            message = errorBody.error
-          }
-        } catch {
-          // keep status message
-        }
+    if (response.status === 204 || response.status === 205) {
+      if (!encodings.has('empty')) {
+        throw new ApiError(
+          response.status,
+          response.headers,
+          undefined,
+          this.unexpectedResponse(encodings, input.path, String(response.status)),
+        )
       }
-      throw new Error(message)
-    }
-
-    if (response.status === 204) {
       return undefined as TResponse
     }
 
-    if (!isJson) {
-      throw new Error(
-        `Expected JSON from API (${input.path}), received ${contentType || 'unknown type'}`,
+    if (!response.ok) {
+      const body = await this.readBody(response, this.isJsonMediaType(mediaType))
+      throw new ApiError(
+        response.status,
+        response.headers,
+        body.value,
+        this.errorMessage(response.status, body.value),
       )
     }
 
-    return (await response.json()) as TResponse
+    if (this.isJsonMediaType(mediaType)) {
+      const body = await this.readBody(response, true)
+      if (!encodings.has('json')) {
+        throw new ApiError(
+          response.status,
+          response.headers,
+          body.value,
+          this.unexpectedResponse(encodings, input.path, rawType),
+        )
+      }
+      if (body.invalidJson) {
+        throw new ApiError(
+          response.status,
+          response.headers,
+          body.value,
+          `Expected JSON from API (${input.path}), received invalid JSON`,
+        )
+      }
+      return body.value as TResponse
+    }
+
+    if (mediaType.startsWith('text/')) {
+      const raw = await response.text()
+      if (!encodings.has('text')) {
+        throw new ApiError(
+          response.status,
+          response.headers,
+          raw === '' ? undefined : raw,
+          this.unexpectedResponse(encodings, input.path, rawType),
+        )
+      }
+      return raw as TResponse
+    }
+
+    if (mediaType === 'application/octet-stream') {
+      if (!encodings.has('binary')) {
+        const raw = await response.text()
+        throw new ApiError(
+          response.status,
+          response.headers,
+          raw === '' ? undefined : raw,
+          this.unexpectedResponse(encodings, input.path, rawType),
+        )
+      }
+      return (await response.blob()) as TResponse
+    }
+
+    const body = await this.readBody(response, false)
+    if (mediaType === '' && body.value === undefined && encodings.has('empty')) {
+      return undefined as TResponse
+    }
+
+    throw new ApiError(
+      response.status,
+      response.headers,
+      body.value,
+      this.unexpectedResponse(encodings, input.path, rawType || 'unknown type'),
+    )
+  }
+
+  private isJsonMediaType(mediaType: string): boolean {
+    return mediaType === 'application/json' || mediaType.endsWith('+json')
+  }
+
+  private unexpectedResponse(
+    encodings: ReadonlySet<ApiFetchResponseEncoding>,
+    path: string,
+    received: string,
+  ): string {
+    return `Expected ${this.describeEncodings(encodings)} from API (${path}), received ${received}`
+  }
+
+  private describeEncodings(encodings: ReadonlySet<ApiFetchResponseEncoding>): string {
+    const labels: string[] = []
+    if (encodings.has('json')) {
+      labels.push('JSON')
+    }
+    if (encodings.has('text')) {
+      labels.push('text')
+    }
+    if (encodings.has('binary')) {
+      labels.push('binary')
+    }
+    if (encodings.has('empty')) {
+      labels.push('an empty body')
+    }
+    if (labels.length === 0) {
+      return 'JSON'
+    }
+    if (labels.length === 1) {
+      return labels[0]!
+    }
+    return `${labels.slice(0, -1).join(', ')} or ${labels[labels.length - 1]}`
+  }
+
+  private async readBody(
+    response: Response,
+    isJson: boolean,
+  ): Promise<{ value: unknown; invalidJson: boolean }> {
+    const raw = await response.text()
+    if (!isJson) {
+      return { value: raw === '' ? undefined : raw, invalidJson: false }
+    }
+    if (raw === '') {
+      return { value: undefined, invalidJson: true }
+    }
+    try {
+      return { value: JSON.parse(raw) as unknown, invalidJson: false }
+    } catch {
+      return { value: raw, invalidJson: true }
+    }
+  }
+
+  private errorMessage(status: number, body: unknown): string {
+    if (typeof body !== 'object' || body === null || !('error' in body)) {
+      return `Request failed (${status})`
+    }
+    const message = body.error
+    if (typeof message !== 'string' || message === '') {
+      return `Request failed (${status})`
+    }
+    return message
   }
 
   /**
@@ -78,12 +209,13 @@ export class ApiFetch implements ApiFetcher {
    */
   protected async resolveHeaders(
     requestHeaders: Record<string, string> | undefined,
+    contentType?: string,
   ): Promise<ClientHeaders> {
     const staticHeaders = this.config.headers ?? {}
     const dynamicHeaders = await this.resolveDynamicHeaders()
 
     return {
-      'Content-Type': 'application/json',
+      ...(contentType !== undefined ? { 'Content-Type': contentType } : {}),
       ...staticHeaders,
       ...dynamicHeaders,
       ...(requestHeaders ?? {}),
@@ -103,21 +235,71 @@ export class ApiFetch implements ApiFetcher {
     return await this.config.getHeaders(client)
   }
 
+  private encodeBody(body: unknown, contentType: string | undefined): BodyInit {
+    const mediaType = this.mediaType(contentType ?? 'application/json')
+
+    if (mediaType === 'application/json' || mediaType.endsWith('+json')) {
+      return JSON.stringify(body)
+    }
+
+    if (mediaType.startsWith('text/')) {
+      if (typeof body !== 'string') {
+        throw new Error(`Expected a string body for ${mediaType}`)
+      }
+      return body
+    }
+
+    if (mediaType === 'application/octet-stream') {
+      if (!(body instanceof Blob)) {
+        throw new Error('Expected a Blob body for application/octet-stream')
+      }
+      return body
+    }
+
+    throw new Error(`Unsupported request body content type: ${mediaType}`)
+  }
+
+  private mediaType(contentType: string): string {
+    return contentType.split(';')[0]?.trim().toLowerCase() ?? ''
+  }
+
   private buildUrl(
     baseUrl: string,
     path: string,
     query: Record<string, ApiFetchQueryValue> | undefined,
+    commaSeparated: readonly string[] | undefined,
   ): string {
     const normalizedBase = baseUrl.replace(/\/$/, '')
     const normalizedPath = path.startsWith('/') ? path : `/${path}`
     const url = new URL(`${normalizedBase}${normalizedPath}`)
+    const commas = new Set(commaSeparated ?? [])
 
     if (query !== undefined) {
       for (const [key, value] of Object.entries(query)) {
         if (value === undefined || value === null) {
           continue
         }
-        url.searchParams.set(key, String(value))
+        if (Array.isArray(value)) {
+          const parts: string[] = []
+          for (const item of value) {
+            if (item === undefined || item === null) {
+              continue
+            }
+            parts.push(String(item))
+          }
+          if (parts.length === 0) {
+            continue
+          }
+          if (commas.has(key)) {
+            url.searchParams.append(key, parts.join(','))
+            continue
+          }
+          for (const part of parts) {
+            url.searchParams.append(key, part)
+          }
+          continue
+        }
+        url.searchParams.append(key, String(value))
       }
     }
 

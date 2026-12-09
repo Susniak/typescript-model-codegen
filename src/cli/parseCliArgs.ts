@@ -1,13 +1,18 @@
 import { CliHelpError } from '@/cli/cliHelp.js'
 import type { GeneratorConfigOverrides } from '@/config/loadGeneratorConfig.js'
 
+export type ParsedCliArgs = GeneratorConfigOverrides & {
+  /** Compare the generated client with `outDir` and write nothing. */
+  check: boolean
+}
+
 /**
- * Parses `--config`, `--input`, and `--out`.
+ * Parses `--config`, `--input`, `--out`, and `--check`.
  * `--help` / `-h` throw `CliHelpError` so the CLI can print usage and exit 0.
  * Omitted flags stay unset so the config file and built-in defaults can apply.
  */
-export function parseCliArgs(argv: string[]): GeneratorConfigOverrides {
-  const overrides: GeneratorConfigOverrides = {}
+export function parseCliArgs(argv: string[]): ParsedCliArgs {
+  const overrides: ParsedCliArgs = { check: false }
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
@@ -17,6 +22,11 @@ export function parseCliArgs(argv: string[]): GeneratorConfigOverrides {
 
     if (arg === '--help' || arg === '-h') {
       throw new CliHelpError()
+    }
+
+    if (arg === '--check') {
+      overrides.check = true
+      continue
     }
 
     if (arg === '--config' || arg === '--input' || arg === '--out') {
@@ -37,7 +47,7 @@ export function parseCliArgs(argv: string[]): GeneratorConfigOverrides {
     }
 
     throw new Error(
-      `Unexpected argument "${arg}". Use --config, --input, and --out. See typescript-model-codegen --help.`,
+      `Unexpected argument "${arg}". Use --config, --input, --out, and --check. See typescript-model-codegen --help.`,
     )
   }
 

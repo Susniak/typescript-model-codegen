@@ -3,9 +3,9 @@ import { renderNamedTemplate } from '@/generate/template/renderTemplate.js'
 import { formatLiteral } from '@/generate/types/formatLiteral.js'
 
 /** Renders an extracted enum as `export type Name = 'a' | 'b'`. */
-export function renderEnumTypeFile(name: string, values: unknown[], generatedAt: Date): string {
+export function renderEnumTypeFile(name: string, values: unknown[]): string {
   return renderNamedTemplate('types/EnumTypeFile.tmpl', {
-    header: renderGeneratedFileHeader(generatedAt),
+    header: renderGeneratedFileHeader(),
     name,
     typeExpression: values.map((value) => formatLiteral(value)).join(' | '),
   })

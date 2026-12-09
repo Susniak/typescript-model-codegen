@@ -11,7 +11,6 @@ import type { JsonSchema } from '@/models/JsonSchema.js'
 export function renderTypeFile(
   name: string,
   schema: JsonSchema,
-  generatedAt: Date,
   enumRegistry?: EnumRegistry,
 ): string {
   const expression = schemaToTypeExpression(schema, 0, {
@@ -24,7 +23,7 @@ export function renderTypeFile(
     .map((refName) => ({ name: refName }))
 
   return renderNamedTemplate('types/TypeFile.tmpl', {
-    header: renderGeneratedFileHeader(generatedAt),
+    header: renderGeneratedFileHeader(),
     typeRefs,
     name,
     typeExpression: expression.text,

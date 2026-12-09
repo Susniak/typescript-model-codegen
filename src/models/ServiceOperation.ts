@@ -11,7 +11,24 @@ export type OperationParam = {
   name: string
   required: boolean
   type: TypeReference
+  /**
+   * Array query value written as one comma-separated value (`ids=1,2`).
+   * Absent for scalars and for arrays sent as repeated keys.
+   */
+  commaSeparated?: boolean
 }
+
+export type RequestBodyEncoding = 'json' | 'text' | 'binary'
+
+export type OperationRequestBody = {
+  encoding: RequestBodyEncoding
+  /** Media type without parameters, for example `text/plain`. */
+  contentType: string
+  type: TypeReference
+}
+
+/** How a success response is decoded. `empty` is `void`, including `204`. */
+export type ResponseEncoding = 'json' | 'text' | 'binary' | 'empty'
 
 export type ServiceOperation = {
   method: HttpMethod
@@ -21,6 +38,8 @@ export type ServiceOperation = {
   summary?: string
   pathParams: OperationParam[]
   queryParams: OperationParam[]
-  body: TypeReference | undefined
+  body: OperationRequestBody | undefined
   response: TypeReference
+  /** Decoders the success statuses of this operation can produce, in status order. */
+  responseEncodings: ResponseEncoding[]
 }

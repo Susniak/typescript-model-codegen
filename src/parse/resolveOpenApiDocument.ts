@@ -42,6 +42,12 @@ export function resolveOpenApiDocument(document: OpenApiDocument): OpenApiDocume
     if (pathItem === undefined || pathItem === null) {
       continue
     }
+    if (typeof pathItem !== 'object' || Array.isArray(pathItem)) {
+      throw new Error(`OpenAPI path item "${path}" must be an object`)
+    }
+    if (isOpenApiReference(pathItem)) {
+      throw new Error(`Unsupported $ref: ${pathItem.$ref}`)
+    }
     paths[path] = resolvePathItem(document, pathItem)
   }
 
@@ -151,6 +157,8 @@ function resolveParameter(
     name: parameter.name,
     in: parameter.in,
     ...(typeof parameter.required === 'boolean' ? { required: parameter.required } : {}),
+    ...(typeof parameter.style === 'string' ? { style: parameter.style } : {}),
+    ...(typeof parameter.explode === 'boolean' ? { explode: parameter.explode } : {}),
     ...(parameter.schema !== undefined ? { schema: parameter.schema } : {}),
   }
 }

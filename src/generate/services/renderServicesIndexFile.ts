@@ -2,9 +2,9 @@ import { renderGeneratedFileHeader } from '@/generate/renderGeneratedFileHeader.
 import { renderNamedTemplate } from '@/generate/template/renderTemplate.js'
 
 /** Aggregates domain service classes only. */
-export function renderServicesIndexFile(domains: string[], generatedAt: Date): string {
+export function renderServicesIndexFile(domains: string[]): string {
   return renderNamedTemplate('services/servicesIndex.tmpl', {
-    header: renderGeneratedFileHeader(generatedAt),
+    header: renderGeneratedFileHeader(),
     domains: domains.map((name) => ({ name })),
   })
 }

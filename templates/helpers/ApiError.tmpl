@@ -1,0 +1,23 @@
+{{header}}
+
+/**
+ * Response `ApiFetch` did not return as the call result.
+ * `status` and `headers` come from that response.
+ * `body` is parsed JSON when the content type is `application/json` or ends with `+json`
+ * and the text parses, the raw text otherwise, and `undefined` when empty.
+ * For a failed response, `message` is the JSON string field `error` when
+ * that field is non-empty, otherwise `Request failed (<status>)`.
+ */
+export class ApiError extends Error {
+  readonly status: number
+  readonly headers: Headers
+  readonly body: unknown
+
+  constructor(status: number, headers: Headers, body: unknown, message: string) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.headers = headers
+    this.body = body
+  }
+}

@@ -1,14 +1,17 @@
 #!/usr/bin/env node
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+
 import { CliHelpError, cliHelpText } from '@/cli/cliHelp.js'
 import { parseCliArgs } from '@/cli/parseCliArgs.js'
-import { loadGeneratorConfig } from '@/config/loadGeneratorConfig.js'
 import { runGenerate } from '@/cli/runGenerate.js'
+import { loadGeneratorConfig } from '@/config/loadGeneratorConfig.js'
 
-async function main(): Promise<void> {
+export async function runCli(argv: string[]): Promise<void> {
   try {
-    const overrides = parseCliArgs(process.argv.slice(2))
-    const config = await loadGeneratorConfig(overrides)
-    await runGenerate(config)
+    const args = parseCliArgs(argv)
+    const config = await loadGeneratorConfig(args)
+    await runGenerate(config, { check: args.check })
   } catch (error) {
     if (error instanceof CliHelpError) {
       console.log(cliHelpText)
@@ -18,8 +21,19 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((error: unknown) => {
+export function reportCliFailure(error: unknown): void {
   const message = error instanceof Error ? error.message : String(error)
   console.error(`typescript-model-codegen failed: ${message}`)
   process.exitCode = 1
-})
+}
+
+export function isCliEntryPoint(entry = process.argv[1], moduleUrl = import.meta.url): boolean {
+  if (entry === undefined) {
+    return false
+  }
+  return moduleUrl === pathToFileURL(path.resolve(entry)).href
+}
+
+if (isCliEntryPoint()) {
+  runCli(process.argv.slice(2)).catch(reportCliFailure)
+}

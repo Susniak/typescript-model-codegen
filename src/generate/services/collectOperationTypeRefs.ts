@@ -16,7 +16,7 @@ export function collectOperationTypeRefs(operations: ServiceOperation[]): string
       }
     }
     if (operation.body !== undefined) {
-      for (const ref of operation.body.refs) {
+      for (const ref of operation.body.type.refs) {
         refs.add(ref)
       }
     }

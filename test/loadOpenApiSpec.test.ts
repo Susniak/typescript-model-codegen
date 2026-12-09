@@ -71,4 +71,66 @@ describe('loadOpenApiSpec', () => {
 
     await assert.rejects(() => loadOpenApiSpec('https://example.com/openapi.json'), /http or https/)
   })
+
+  it('stops on too many redirects, a missing location, and a failed response', async () => {
+    globalThis.fetch = async () =>
+      new Response(null, { status: 302, headers: { location: 'https://example.com/next' } })
+    await assert.rejects(() => loadOpenApiSpec('https://example.com/start'), /Too many redirects/)
+
+    globalThis.fetch = async () => new Response(null, { status: 302 })
+    await assert.rejects(
+      () => loadOpenApiSpec('https://example.com/start'),
+      /has no Location header/,
+    )
+
+    globalThis.fetch = async () => new Response('nope', { status: 500 })
+    await assert.rejects(
+      () => loadOpenApiSpec('https://example.com/openapi.json'),
+      /Failed to fetch OpenAPI spec/,
+    )
+  })
+
+  it('rejects an invalid URL and a body that is too large', async () => {
+    globalThis.fetch = async () => {
+      throw new Error('fetch should not run')
+    }
+    await assert.rejects(() => loadOpenApiSpec('https://['), /Invalid OpenAPI URL/)
+
+    globalThis.fetch = async () =>
+      new Response('{}', {
+        status: 200,
+        headers: { 'content-length': String(20 * 1024 * 1024 + 1) },
+      })
+    await assert.rejects(() => loadOpenApiSpec('https://example.com/openapi.json'), /exceeds/)
+
+    globalThis.fetch = async () =>
+      ({
+        ok: true,
+        status: 200,
+        headers: new Headers(),
+        body: undefined,
+        text: async () => 'x'.repeat(20 * 1024 * 1024 + 1),
+      }) as Response
+    await assert.rejects(() => loadOpenApiSpec('https://example.com/openapi.json'), /exceeds/)
+
+    let reads = 0
+    globalThis.fetch = async () =>
+      ({
+        ok: true,
+        status: 200,
+        headers: new Headers(),
+        body: {
+          getReader: () => ({
+            read: async () => {
+              reads += 1
+              if (reads === 1) return { done: false, value: undefined }
+              if (reads === 2) return { done: false, value: new Uint8Array(20 * 1024 * 1024 + 1) }
+              return { done: true, value: undefined }
+            },
+            cancel: async () => undefined,
+          }),
+        },
+      }) as Response
+    await assert.rejects(() => loadOpenApiSpec('https://example.com/openapi.json'), /exceeds/)
+  })
 })

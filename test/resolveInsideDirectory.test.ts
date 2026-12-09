@@ -36,4 +36,10 @@ describe('resolveInsideDirectory', () => {
     const parent = path.resolve('/tmp/codegen-parent')
     assert.equal(isInsideDirectory(parent, path.join(parent, '..hidden')), true)
   })
+
+  it('rejects an empty path and a directory compared with itself', () => {
+    assert.equal(isInsideDirectory(root, root), false)
+    assert.equal(isInsideDirectory(root, `${root}${path.sep}.`), false)
+    assert.throws(() => resolveInsideDirectory(root, '   '), /must not be empty/)
+  })
 })

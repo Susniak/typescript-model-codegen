@@ -292,10 +292,56 @@ describe('resolveOpenApiDocument', () => {
     )
   })
 
+  it('keeps query style and explode on the resolved parameter', () => {
+    const resolved = resolveOpenApiDocument(
+      base({
+        paths: {
+          '/pets': {
+            get: {
+              parameters: [
+                {
+                  name: 'tags',
+                  in: 'query',
+                  style: 'form',
+                  explode: false,
+                  schema: { type: 'array', items: { type: 'string' } },
+                },
+              ],
+            },
+          },
+        },
+      }),
+    )
+
+    assert.deepEqual(resolved.paths?.['/pets']?.get?.parameters, [
+      {
+        name: 'tags',
+        in: 'query',
+        style: 'form',
+        explode: false,
+        schema: { type: 'array', items: { type: 'string' } },
+      },
+    ])
+  })
+
   it('does not skip an unresolved parameter reference', () => {
     assert.throws(
       () => collectOperationParams([{ $ref: '#/components/parameters/PetId' }]),
       /Unresolved \$ref: #\/components\/parameters\/PetId/,
+    )
+  })
+
+  it('stops when a path item is a reference', () => {
+    assert.throws(
+      () =>
+        resolveOpenApiDocument(
+          base({
+            paths: {
+              '/pets': { $ref: '#/paths/~1pets' },
+            },
+          }),
+        ),
+      /Unsupported \$ref: #\/paths\/~1pets/,
     )
   })
 
@@ -330,7 +376,102 @@ describe('resolveOpenApiDocument', () => {
       {
         text: 'Pet | void',
         refs: ['Pet'],
+        encodings: ['json', 'empty'],
       },
+    )
+  })
+
+  it('skips an empty path item and stops on a path item that is not an object', () => {
+    const skipped = resolveOpenApiDocument(
+      base({
+        paths: {
+          '/pets': null,
+          '/dogs': { get: { responses: { '204': { description: 'empty' } } } },
+        },
+      }),
+    )
+    assert.equal(skipped.paths?.['/pets'], undefined)
+    assert.throws(
+      () => resolveOpenApiDocument(base({ paths: { '/pets': [] } })),
+      /OpenAPI path item "\/pets" must be an object/,
+    )
+  })
+
+  it('stops on a parameter, body, or response that cannot be resolved', () => {
+    assert.throws(
+      () =>
+        resolveOpenApiDocument(
+          base({ paths: { '/pets': { get: { parameters: { name: 'id' } } } } }),
+        ),
+      /parameters must be an array/,
+    )
+    assert.throws(
+      () => resolveOpenApiDocument(base({ paths: { '/pets': { get: { parameters: [null] } } } })),
+      /parameter must be an object/,
+    )
+    assert.throws(
+      () =>
+        resolveOpenApiDocument(
+          base({ paths: { '/pets': { get: { parameters: [{ name: 'id' }] } } } }),
+        ),
+      /missing string "name" or "in"/,
+    )
+    assert.throws(
+      () =>
+        resolveOpenApiDocument(
+          base({
+            paths: {
+              '/pets': { post: { requestBody: { $ref: '#/components/requestBodies/Loop' } } },
+            },
+            components: {
+              requestBodies: { Loop: { $ref: '#/components/requestBodies/Loop' } },
+            },
+          }),
+        ),
+      /Cyclic \$ref/,
+    )
+    assert.throws(
+      () => resolveOpenApiDocument(base({ paths: { '/pets': { post: { requestBody: [] } } } })),
+      /requestBody must be an object/,
+    )
+    assert.throws(
+      () =>
+        resolveOpenApiDocument(
+          base({
+            paths: {
+              '/pets': { get: { responses: { '200': { $ref: '#/components/responses/Loop' } } } },
+            },
+            components: { responses: { Loop: { $ref: '#/components/responses/Loop' } } },
+          }),
+        ),
+      /Cyclic \$ref/,
+    )
+    assert.throws(
+      () =>
+        resolveOpenApiDocument(base({ paths: { '/pets': { get: { responses: { '200': [] } } } } })),
+      /response must be an object/,
+    )
+    assert.throws(
+      () =>
+        resolveOpenApiDocument(
+          base({
+            paths: {
+              '/pets': { get: { parameters: [{ $ref: '#/components/parameters/A/B' }] } },
+            },
+          }),
+        ),
+      /Unsupported \$ref/,
+    )
+    assert.throws(
+      () =>
+        resolveOpenApiDocument(
+          base({
+            paths: {
+              '/pets': { get: { parameters: [{ $ref: '#/components/parameters/%' }] } },
+            },
+          }),
+        ),
+      /Unsupported \$ref/,
     )
   })
 })

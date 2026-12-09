@@ -8,22 +8,19 @@ import type { OpenApiDocument } from '@/models/OpenApiDocument.js'
 /**
  * Emits one TypeScript class file per OpenAPI domain plus `services/index.ts`.
  */
-export function generateServiceFiles(
-  document: OpenApiDocument,
-  generatedAt: Date,
-): GeneratedFile[] {
+export function generateServiceFiles(document: OpenApiDocument): GeneratedFile[] {
   const operations = collectServiceOperations(document)
   const byDomain = groupOperationsByDomain(operations)
   const domains = [...byDomain.keys()]
 
   const files: GeneratedFile[] = domains.map((domain) => ({
     relativePath: `services/${domain}.ts`,
-    contents: renderServiceClassFile(domain, byDomain.get(domain) ?? [], generatedAt),
+    contents: renderServiceClassFile(domain, byDomain.get(domain) ?? []),
   }))
 
   files.push({
     relativePath: 'services/index.ts',
-    contents: renderServicesIndexFile(domains, generatedAt),
+    contents: renderServicesIndexFile(domains),
   })
 
   return files

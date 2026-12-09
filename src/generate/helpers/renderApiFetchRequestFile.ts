@@ -2,8 +2,8 @@ import { renderGeneratedFileHeader } from '@/generate/renderGeneratedFileHeader.
 import { renderNamedTemplate } from '@/generate/template/renderTemplate.js'
 
 /** Generic request shape used by the shared API fetch caller. */
-export function renderApiFetchRequestFile(generatedAt: Date): string {
+export function renderApiFetchRequestFile(): string {
   return renderNamedTemplate('helpers/ApiFetchRequest.tmpl', {
-    header: renderGeneratedFileHeader(generatedAt),
+    header: renderGeneratedFileHeader(),
   })
 }

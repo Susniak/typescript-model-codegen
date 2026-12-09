@@ -28,6 +28,16 @@ export type ClientConfig = {
    * Final headers: `{ ...headers, ...await getHeaders(client) }`.
    */
   getHeaders?: GetClientHeaders
+  /**
+   * Credentials mode for every request.
+   * Defaults to `include` when omitted.
+   */
+  credentials?: RequestCredentials
+  /**
+   * Fetch implementation for every request.
+   * Defaults to the global `fetch` when omitted.
+   */
+  fetch?: typeof fetch
 }
 
 /** Updater used by `ApiClient.setConfig` — receives a snapshot of the previous config. */

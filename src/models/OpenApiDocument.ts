@@ -21,6 +21,11 @@ export type OpenApiDocument = {
 }
 
 export type OpenApiPathItem = {
+  /**
+   * Path-item references are rejected. OpenAPI 3 allows them, and a silent skip
+   * would drop every operation on that path.
+   */
+  $ref?: string
   /** Parameters inherited by every operation on this path. */
   parameters?: OpenApiParameterOrRef[]
   get?: OpenApiOperation
@@ -51,6 +56,10 @@ export type OpenApiParameter = {
   name: string
   in: 'path' | 'query' | 'header' | 'cookie' | string
   required?: boolean
+  /** Query serialization. Defaults to `form`. */
+  style?: string
+  /** When `style` is `form`, defaults to `true` (repeated keys for arrays). */
+  explode?: boolean
   schema?: JsonSchema
 }
 

@@ -1,8 +1,7 @@
 import { collectOperationParams } from '@/generate/services/collectOperationParams.js'
-import { extractJsonContentSchema } from '@/generate/services/extractJsonContentSchema.js'
 import { resolveOperationDomain } from '@/generate/services/resolveOperationDomain.js'
 import { resolveOperationResponseType } from '@/generate/services/resolveOperationResponseType.js'
-import { resolveTypeReference } from '@/generate/services/resolveTypeReference.js'
+import { selectRequestBody } from '@/generate/services/selectRequestBody.js'
 import { toOperationMethodName } from '@/generate/services/toOperationMethodName.js'
 import { buildEnumRegistry } from '@/generate/types/buildEnumRegistry.js'
 import { isOpenApiReference } from '@/parse/isOpenApiReference.js'
@@ -35,16 +34,20 @@ export function collectServiceOperations(document: OpenApiDocument): ServiceOper
       const domain = resolveOperationDomain(path, operation.tags)
       const baseName = toOperationMethodName(method, path, operation.operationId)
       const methodName = uniquifyMethodName(domain, baseName, usedNamesByDomain)
-      const { pathParams, queryParams } = collectOperationParams(operation.parameters, enumRegistry)
+      const { pathParams, queryParams } = collectOperationParams(
+        operation.parameters,
+        enumRegistry,
+        resolved.components?.schemas,
+      )
+      assertDeclaredPathParams(path, pathParams)
 
       const requestBody = operation.requestBody
       if (requestBody !== undefined && isOpenApiReference(requestBody)) {
         throw new Error(`Unresolved $ref: ${requestBody.$ref}`)
       }
 
-      const bodySchema = extractJsonContentSchema(requestBody?.content)
-      const body =
-        bodySchema !== undefined ? resolveTypeReference(bodySchema, enumRegistry) : undefined
+      const body = selectRequestBody(requestBody?.content, enumRegistry)
+      const response = resolveOperationResponseType(operation.responses, enumRegistry)
 
       operations.push({
         method,
@@ -55,12 +58,24 @@ export function collectServiceOperations(document: OpenApiDocument): ServiceOper
         pathParams,
         queryParams,
         body,
-        response: resolveOperationResponseType(operation.responses, enumRegistry),
+        response: { text: response.text, refs: response.refs },
+        responseEncodings: response.encodings,
       })
     }
   }
 
   return operations
+}
+
+function assertDeclaredPathParams(path: string, pathParams: { name: string }[]): void {
+  const declared = new Set(pathParams.map((param) => param.name))
+  for (const match of path.matchAll(/\{([^}]+)\}/g)) {
+    const name = match[1]
+    if (name === undefined || declared.has(name)) {
+      continue
+    }
+    throw new Error(`Path parameter "${name}" in "${path}" is not declared`)
+  }
 }
 
 function uniquifyMethodName(

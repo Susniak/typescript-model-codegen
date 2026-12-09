@@ -2,13 +2,42 @@
 
 export type ApiFetchHttpMethod = 'GET' | 'PUT' | 'POST' | 'DELETE' | 'PATCH'
 
-export type ApiFetchQueryValue = string | number | boolean | null | undefined
+/** How `request` decodes a success response. `empty` is `void`. */
+export type ApiFetchResponseEncoding = 'json' | 'text' | 'binary' | 'empty'
+
+type ApiFetchQueryPrimitive = string | number | boolean
+
+/**
+ * A query value. Arrays repeat the key (`tags=a&tags=b`) unless the key is
+ * listed in `commaSeparatedQuery`.
+ */
+export type ApiFetchQueryValue =
+  | ApiFetchQueryPrimitive
+  | null
+  | undefined
+  | readonly (ApiFetchQueryPrimitive | null | undefined)[]
 
 export type ApiFetchRequest<TBody = unknown> = {
   method: ApiFetchHttpMethod
   /** Path relative to `baseUrl`, e.g. `/pets`. */
   path: string
   query?: Record<string, ApiFetchQueryValue>
+  /**
+   * Array query keys sent as one comma-separated value (`ids=1,2`).
+   * Every other array is repeated (`tags=a&tags=b`).
+   */
+  commaSeparatedQuery?: readonly string[]
   body?: TBody
+  /**
+   * Media type used to encode `body` and as its `Content-Type`.
+   * Defaults to `application/json` when `body` is set. Omitted when there is no body.
+   * `text/*` is sent as a string. `application/octet-stream` is sent as a `Blob`.
+   */
+  contentType?: string
+  /**
+   * Success decoders for this operation. JSON includes `+json` types.
+   * Defaults to JSON or an empty body when omitted.
+   */
+  responseEncodings?: readonly ApiFetchResponseEncoding[]
   headers?: Record<string, string>
 }

@@ -5,8 +5,8 @@ import { renderNamedTemplate } from '@/generate/template/renderTemplate.js'
  * Generic service base: owns config and an initialized fetch caller.
  * Uses `config.Fetch` when provided, otherwise `ApiFetch`.
  */
-export function renderBaseServiceFile(generatedAt: Date): string {
+export function renderBaseServiceFile(): string {
   return renderNamedTemplate('helpers/BaseService.tmpl', {
-    header: renderGeneratedFileHeader(generatedAt),
+    header: renderGeneratedFileHeader(),
   })
 }
