@@ -92,6 +92,12 @@ function buildRequestObjectFields(operation: ServiceOperation): string[] {
     if (operation.body.encoding !== 'json' || operation.body.contentType !== 'application/json') {
       fields.push(`contentType: '${operation.body.contentType}'`)
     }
+    const commaSeparated = operation.body.commaSeparatedFields ?? []
+    if (commaSeparated.length > 0) {
+      fields.push(
+        `commaSeparatedForm: [${commaSeparated.map((name) => JSON.stringify(name)).join(', ')}]`,
+      )
+    }
   }
 
   const encodings = operation.responseEncodings.map((encoding) => `'${encoding}'`).join(', ')

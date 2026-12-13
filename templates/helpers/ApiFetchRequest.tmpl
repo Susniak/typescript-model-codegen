@@ -29,11 +29,17 @@ export type ApiFetchRequest<TBody = unknown> = {
   commaSeparatedQuery?: readonly string[]
   body?: TBody
   /**
-   * Media type used to encode `body` and as its `Content-Type`.
+   * Media type used to encode `body` and, except for `multipart/form-data`, as its `Content-Type`.
    * Defaults to `application/json` when `body` is set. Omitted when there is no body.
    * `text/*` is sent as a string. `application/octet-stream` is sent as a `Blob`.
+   * `multipart/form-data` is sent as `FormData` and does not set `Content-Type`.
    */
   contentType?: string
+  /**
+   * Multipart array fields sent as one comma-separated part (`ids=1,2`).
+   * Every other array field repeats the name. Used when `contentType` is `multipart/form-data`.
+   */
+  commaSeparatedForm?: readonly string[]
   /**
    * Success decoders for this operation. JSON includes `+json` types.
    * Defaults to JSON or an empty body when omitted.

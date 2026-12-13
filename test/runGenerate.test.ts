@@ -343,7 +343,104 @@ describe('runGenerate', () => {
     )
   })
 
-  it('stops when a request body is not json, text, or octet-stream', async () => {
+  it('generates a multipart body and keeps a json body when both are declared', async () => {
+    const service = await runSpec({
+      openapi: '3.0.3',
+      info: { title: 'Pets', version: '1.0.0' },
+      paths: {
+        '/pets': {
+          post: {
+            operationId: 'createPet',
+            tags: ['Pets'],
+            requestBody: {
+              content: {
+                'application/json': { schema: { $ref: '#/components/schemas/Pet' } },
+                'multipart/form-data': {
+                  schema: {
+                    type: 'object',
+                    properties: { extra: { type: 'string' } },
+                  },
+                },
+              },
+            },
+            responses: { '204': { description: 'empty' } },
+          },
+        },
+        '/uploads': {
+          post: {
+            operationId: 'uploadPet',
+            tags: ['Pets'],
+            requestBody: {
+              content: {
+                'multipart/form-data': {
+                  schema: {
+                    type: 'object',
+                    required: ['file', 'name'],
+                    properties: {
+                      file: { type: 'string', format: 'binary' },
+                      name: { type: 'string' },
+                      meta: { $ref: '#/components/schemas/Meta' },
+                      ids: { type: 'array', items: { type: 'integer' } },
+                    },
+                  },
+                  encoding: { ids: { explode: false } },
+                },
+              },
+            },
+            responses: { '204': { description: 'empty' } },
+          },
+        },
+      },
+      components: {
+        schemas: {
+          Pet: {
+            type: 'object',
+            required: ['name'],
+            properties: { name: { type: 'string' } },
+          },
+          Meta: {
+            type: 'object',
+            required: ['id'],
+            properties: { id: { type: 'string' } },
+          },
+        },
+      },
+    })
+
+    assert.match(service, /import type \{ Meta, Pet \} from '\.\.\/types\/index\.js'/)
+    const createPet = methodSource(service, 'createPet', 'uploadPet')
+    assert.match(createPet, /createPet\(body: Pet\): Promise<void>/)
+    assert.doesNotMatch(createPet, /contentType/)
+    const uploadPet = methodSource(service, 'uploadPet', undefined)
+    assert.match(
+      uploadPet,
+      /uploadPet\(body: \{ file: Blob; ids\?: number\[\]; meta\?: Meta; name: string \}\): Promise<void>/,
+    )
+    assert.match(uploadPet, /contentType: 'multipart\/form-data'/)
+    assert.match(uploadPet, /commaSeparatedForm: \["ids"\]/)
+  })
+
+  it('stops when a request body is not json, text, octet-stream, or multipart', async () => {
+    await assert.rejects(
+      () =>
+        runSpec({
+          openapi: '3.0.3',
+          info: { title: 'Pets', version: '1.0.0' },
+          paths: {
+            '/pets': {
+              post: {
+                tags: ['Pets'],
+                requestBody: {
+                  content: { 'application/xml': { schema: { type: 'string' } } },
+                },
+                responses: { '204': { description: 'empty' } },
+              },
+            },
+          },
+        }),
+      /Unsupported request body content type: application\/xml/,
+    )
+
     await assert.rejects(
       () =>
         runSpec({
@@ -361,7 +458,7 @@ describe('runGenerate', () => {
             },
           },
         }),
-      /Unsupported request body content type: multipart\/form-data/,
+      /Unsupported multipart\/form-data body: schema must be an object with properties/,
     )
   })
 

@@ -4,6 +4,12 @@ All notable changes to this package are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.1.0] - 2026-12-13
+
+### Added
+
+- A `multipart/form-data` request body is an object argument and is sent as `FormData`. `format: binary` is a `Blob`. Strings, numbers, and booleans are text parts. Objects are JSON parts. Arrays repeat the field name unless `explode` is false, which sends one comma-separated part for strings, numbers, or booleans. The client leaves `Content-Type` unset so fetch can add the boundary. JSON, `text/*`, and `application/octet-stream` still win when the same operation lists them.
+
 ## [1.0.0] - 2026-12-09
 
 First stable release.

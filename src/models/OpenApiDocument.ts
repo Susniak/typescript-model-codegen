@@ -79,6 +79,16 @@ export type OpenApiResponse = {
 
 export type OpenApiResponseOrRef = OpenApiResponse | OpenApiReference
 
+/** Per-property serialization for a `multipart/form-data` or form-urlencoded body. */
+export type OpenApiEncoding = {
+  contentType?: string
+  headers?: Record<string, unknown>
+  style?: string
+  explode?: boolean
+  allowReserved?: boolean
+}
+
 export type OpenApiMediaType = {
   schema?: JsonSchema
+  encoding?: Record<string, OpenApiEncoding>
 }

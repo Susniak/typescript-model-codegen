@@ -1,4 +1,5 @@
 import { isJsonMediaType, parseMediaType, pickJsonEntry } from '@/generate/services/mediaTypes.js'
+import { resolveMultipartBody } from '@/generate/services/resolveMultipartBody.js'
 import { resolveTypeReference } from '@/generate/services/resolveTypeReference.js'
 import type { EnumRegistry } from '@/models/EnumRegistry.js'
 import type { JsonSchema } from '@/models/JsonSchema.js'
@@ -13,12 +14,14 @@ type ContentEntry = {
 /**
  * Picks the request body the client can send.
  * `application/json` wins when it has a schema, otherwise the first `+json` type that has one.
- * Otherwise `text/*` is a string and `application/octet-stream` is a `Blob`.
- * Any other content type stops generation. `multipart/form-data` is not supported yet.
+ * Otherwise `text/*` is a string, then `application/octet-stream` is a `Blob`,
+ * then `multipart/form-data` is an object sent as form fields.
+ * Any other content type stops generation.
  */
 export function selectRequestBody(
   content: Record<string, OpenApiMediaType> | undefined,
   enumRegistry?: EnumRegistry,
+  schemas?: Record<string, JsonSchema>,
 ): OperationRequestBody | undefined {
   if (content === undefined) {
     return undefined
@@ -53,12 +56,33 @@ export function selectRequestBody(
     }
   }
 
+  const form = entries.find((entry) => entry.contentType === 'multipart/form-data')
+  if (form !== undefined) {
+    return formDataBody(form.media, enumRegistry, schemas)
+  }
+
   const unsupported = entries.filter((entry) => !isJsonMediaType(entry.contentType))
   if (unsupported.length === 0) {
     return undefined
   }
 
   throw new Error(`Unsupported request body content type: ${uniqueContentTypes(unsupported)}`)
+}
+
+function formDataBody(
+  media: OpenApiMediaType,
+  enumRegistry: EnumRegistry | undefined,
+  schemas: Record<string, JsonSchema> | undefined,
+): OperationRequestBody {
+  const resolved = resolveMultipartBody(media, enumRegistry, schemas)
+  return {
+    encoding: 'form-data',
+    contentType: 'multipart/form-data',
+    type: resolved.type,
+    ...(resolved.commaSeparatedFields.length > 0
+      ? { commaSeparatedFields: resolved.commaSeparatedFields }
+      : {}),
+  }
 }
 
 function jsonBody(

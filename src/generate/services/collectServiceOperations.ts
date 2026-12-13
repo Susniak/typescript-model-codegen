@@ -46,7 +46,11 @@ export function collectServiceOperations(document: OpenApiDocument): ServiceOper
         throw new Error(`Unresolved $ref: ${requestBody.$ref}`)
       }
 
-      const body = selectRequestBody(requestBody?.content, enumRegistry)
+      const body = selectRequestBody(
+        requestBody?.content,
+        enumRegistry,
+        resolved.components?.schemas,
+      )
       const response = resolveOperationResponseType(operation.responses, enumRegistry)
 
       operations.push({

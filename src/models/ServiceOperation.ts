@@ -18,13 +18,18 @@ export type OperationParam = {
   commaSeparated?: boolean
 }
 
-export type RequestBodyEncoding = 'json' | 'text' | 'binary'
+export type RequestBodyEncoding = 'json' | 'text' | 'binary' | 'form-data'
 
 export type OperationRequestBody = {
   encoding: RequestBodyEncoding
   /** Media type without parameters, for example `text/plain`. */
   contentType: string
   type: TypeReference
+  /**
+   * Multipart array fields written as one comma-separated part (`ids=1,2`).
+   * Absent unless the body is `form-data` and at least one array uses `explode: false`.
+   */
+  commaSeparatedFields?: string[]
 }
 
 /** How a success response is decoded. `empty` is `void`, including `204`. */

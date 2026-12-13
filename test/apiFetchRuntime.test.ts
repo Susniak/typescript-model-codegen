@@ -165,6 +165,111 @@ describe('generated ApiFetch', () => {
     }
   })
 
+  it('sends multipart form fields and leaves Content-Type unset', async () => {
+    const parent = await mkdtemp(path.join(os.tmpdir(), 'codegen-fetch-form-'))
+    const input = path.join(parent, 'openapi.json')
+    const outDir = path.join(parent, 'generated')
+    const calls: FetchCall[] = []
+    const original = globalThis.fetch
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(input), init: init ?? {} })
+      return new Response(null, { status: 204 })
+    }) as typeof fetch
+
+    try {
+      await writeFile(
+        input,
+        JSON.stringify({
+          openapi: '3.0.3',
+          info: { title: 'Pets', version: '1.0.0' },
+          paths: {
+            '/pets': {
+              post: {
+                operationId: 'uploadPet',
+                tags: ['Pets'],
+                requestBody: {
+                  content: {
+                    'multipart/form-data': {
+                      schema: {
+                        type: 'object',
+                        required: ['file', 'name'],
+                        properties: {
+                          file: { type: 'string', format: 'binary' },
+                          name: { type: 'string' },
+                          tags: { type: 'array', items: { type: 'string' } },
+                          ids: { type: 'array', items: { type: 'integer' } },
+                          meta: {
+                            type: 'object',
+                            required: ['id'],
+                            properties: { id: { type: 'string' } },
+                          },
+                          skip: { type: 'string', nullable: true },
+                        },
+                      },
+                      encoding: { ids: { explode: false } },
+                    },
+                  },
+                },
+                responses: { '204': { description: 'empty' } },
+              },
+            },
+          },
+        }),
+      )
+      await runGenerate({ input, outDir })
+      const loaded = await import(pathToFileURL(path.join(outDir, 'index.ts')).href)
+      const api = new loaded.ApiClient({ baseUrl: 'https://api.example.com' })
+      const file = new File([new Uint8Array([1, 2, 3])], 'a.png', { type: 'image/png' })
+
+      await api.pets.uploadPet({
+        file,
+        name: 'Nori',
+        tags: ['a', 'b'],
+        ids: [1, 2],
+        meta: { id: 'p1' },
+        skip: null,
+      })
+
+      assert.equal(calls[0]!.init.method, 'POST')
+      assert.equal(header(calls[0]!, 'content-type'), null)
+      const form = calls[0]!.init.body
+      assert.ok(form instanceof FormData)
+      const uploaded = form.get('file')
+      assert.ok(uploaded instanceof File)
+      assert.equal(uploaded.name, 'a.png')
+      assert.equal(uploaded.type, 'image/png')
+      assert.equal(form.get('name'), 'Nori')
+      assert.deepEqual(form.getAll('tags'), ['a', 'b'])
+      assert.equal(form.get('ids'), '1,2')
+      assert.equal(form.has('skip'), false)
+      const meta = form.get('meta')
+      assert.ok(meta instanceof Blob)
+      assert.equal(meta.type, 'application/json')
+      assert.equal(await meta.text(), '{"id":"p1"}')
+
+      await api.pets.uploadPet({ file, name: 'Nori', tags: [], ids: [1] })
+      const emptyTags = calls[1]!.init.body
+      assert.ok(emptyTags instanceof FormData)
+      assert.equal(emptyTags.has('tags'), false)
+      assert.equal(emptyTags.get('ids'), '1')
+
+      const fetchApi = new loaded.ApiFetch({ baseUrl: 'https://api.example.com' })
+      await assert.rejects(
+        () =>
+          fetchApi.request({
+            method: 'POST',
+            path: '/pets',
+            body: 'nope',
+            contentType: 'multipart/form-data',
+          }),
+        /Expected an object body for multipart\/form-data/,
+      )
+    } finally {
+      globalThis.fetch = original
+      await rm(parent, { recursive: true, force: true })
+    }
+  })
+
   it('throws ApiError with the response status, headers, and body', async () => {
     const parent = await mkdtemp(path.join(os.tmpdir(), 'codegen-fetch-error-'))
     const input = path.join(parent, 'openapi.json')

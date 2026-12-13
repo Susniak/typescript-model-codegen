@@ -36,7 +36,7 @@ export class ApiFetch implements ApiFetcher {
     )
     const resolvedHeaders = await this.resolveHeaders(
       input.headers,
-      input.body !== undefined ? (input.contentType ?? 'application/json') : undefined,
+      this.headerContentType(input.body, input.contentType),
     )
 
     const init: RequestInit = {
@@ -46,7 +46,7 @@ export class ApiFetch implements ApiFetcher {
     }
 
     if (input.body !== undefined) {
-      init.body = this.encodeBody(input.body, input.contentType)
+      init.body = this.encodeBody(input.body, input.contentType, input.commaSeparatedForm)
     }
 
     const callFetch = this.config.fetch ?? fetch
@@ -235,7 +235,25 @@ export class ApiFetch implements ApiFetcher {
     return await this.config.getHeaders(client)
   }
 
-  private encodeBody(body: unknown, contentType: string | undefined): BodyInit {
+  /**
+   * `multipart/form-data` omits `Content-Type` so fetch can add the boundary.
+   * A caller-supplied `Content-Type` in `headers` or `getHeaders` is still sent.
+   */
+  private headerContentType(body: unknown, contentType: string | undefined): string | undefined {
+    if (body === undefined) {
+      return undefined
+    }
+    if (this.mediaType(contentType ?? 'application/json') === 'multipart/form-data') {
+      return undefined
+    }
+    return contentType ?? 'application/json'
+  }
+
+  private encodeBody(
+    body: unknown,
+    contentType: string | undefined,
+    commaSeparatedForm: readonly string[] | undefined,
+  ): BodyInit {
     const mediaType = this.mediaType(contentType ?? 'application/json')
 
     if (mediaType === 'application/json' || mediaType.endsWith('+json')) {
@@ -256,7 +274,89 @@ export class ApiFetch implements ApiFetcher {
       return body
     }
 
+    if (mediaType === 'multipart/form-data') {
+      return this.encodeFormData(body, commaSeparatedForm)
+    }
+
     throw new Error(`Unsupported request body content type: ${mediaType}`)
+  }
+
+  private encodeFormData(body: unknown, commaSeparated: readonly string[] | undefined): FormData {
+    if (!this.isFormRecord(body)) {
+      throw new Error('Expected an object body for multipart/form-data')
+    }
+
+    const form = new FormData()
+    const csv = new Set(commaSeparated ?? [])
+    for (const [key, value] of Object.entries(body)) {
+      this.appendFormField(form, key, value, csv.has(key))
+    }
+    return form
+  }
+
+  private appendFormField(form: FormData, key: string, value: unknown, csv: boolean): void {
+    if (value === undefined || value === null) {
+      return
+    }
+
+    if (Array.isArray(value)) {
+      if (csv) {
+        const parts: string[] = []
+        for (const item of value) {
+          if (item === undefined || item === null) {
+            continue
+          }
+          if (!this.isFormPrimitive(item)) {
+            throw new Error(
+              `Expected strings, numbers, or booleans for multipart field "${key}"`,
+            )
+          }
+          parts.push(String(item))
+        }
+        if (parts.length === 0) {
+          return
+        }
+        form.append(key, parts.join(','))
+        return
+      }
+
+      for (const item of value) {
+        this.appendFormField(form, key, item, false)
+      }
+      return
+    }
+
+    if (this.isFormPrimitive(value)) {
+      form.append(key, String(value))
+      return
+    }
+
+    if (value instanceof Blob) {
+      form.append(key, value)
+      return
+    }
+
+    if (this.isFormRecord(value)) {
+      form.append(key, new Blob([JSON.stringify(value)], { type: 'application/json' }))
+      return
+    }
+
+    throw new Error(
+      `Expected a string, number, boolean, Blob, or object for multipart field "${key}"`,
+    )
+  }
+
+  private isFormRecord(value: unknown): value is Record<string, unknown> {
+    return (
+      typeof value === 'object' &&
+      value !== null &&
+      !Array.isArray(value) &&
+      !(value instanceof Blob)
+    )
+  }
+
+  private isFormPrimitive(value: unknown): value is string | number | boolean {
+    return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
   }
 
   private mediaType(contentType: string): string {
