@@ -143,6 +143,7 @@ describe('OpenAPI edge cases', () => {
       assert.match(scoreBag, /id: number/)
       assert.match(scoreBag, /name: string/)
       assert.match(scoreBag, /\[key: string\]: string \| number/)
+      assert.doesNotMatch(scoreBag, /undefined/)
       assert.match(emptyClosed, /export type EmptyClosed = Record<string, never>/)
       assert.match(widgetType, /count: number/)
       assert.match(widgetType, /notes\?: string \| null/)

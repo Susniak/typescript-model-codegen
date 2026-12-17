@@ -23,6 +23,18 @@ export type JsonSchema = {
   maxLength?: number
   minItems?: number
   maxItems?: number
+  minimum?: number
+  maximum?: number
+  exclusiveMinimum?: number | boolean
+  exclusiveMaximum?: number | boolean
+  multipleOf?: number
+  pattern?: string
+  uniqueItems?: boolean
+  minProperties?: number
+  maxProperties?: number
+  readOnly?: boolean
+  writeOnly?: boolean
+  deprecated?: boolean
   discriminator?: {
     propertyName?: string
     mapping?: Record<string, string>

@@ -1,7 +1,7 @@
 import { formatLiteral } from '@/generate/types/formatLiteral.js'
 import { formatPropertyKey } from '@/generate/types/formatPropertyKey.js'
 import { isEffectivelyUnknownSchema } from '@/generate/types/isEffectivelyUnknownSchema.js'
-import { isMetadataOnlySchema } from '@/generate/types/isMetadataOnlySchema.js'
+import { isTypeAnnotationSchema } from '@/generate/types/isMetadataOnlySchema.js'
 import { lookupEnumTypeName } from '@/generate/types/lookupEnumTypeName.js'
 import { resolveRefName } from '@/generate/types/resolveRefName.js'
 import { schemaHasDefault } from '@/generate/types/schemaHasDefault.js'
@@ -163,7 +163,7 @@ function renderAllOf(
   indent: number,
   options: SchemaToTypeOptions,
 ): TypeExpression | undefined {
-  const structural = members.filter((member) => !isMetadataOnlySchema(member))
+  const structural = members.filter((member) => !isTypeAnnotationSchema(member))
   if (structural.length === 0) {
     return undefined
   }
@@ -297,6 +297,7 @@ function renderObject(
 
   const lines: string[] = []
   const propertyTypes: string[] = []
+  let hasOptionalField = false
 
   for (const name of propertyNames) {
     const propertySchema = properties[name]!
@@ -306,8 +307,11 @@ function renderObject(
     }
 
     propertyTypes.push(propertyType.text)
-    const optionalMark = required.has(name) || schemaHasDefault(propertySchema) ? '' : '?'
-    lines.push(`${innerPad}${formatPropertyKey(name)}${optionalMark}: ${propertyType.text}`)
+    const optional = !required.has(name) && !schemaHasDefault(propertySchema)
+    if (optional) {
+      hasOptionalField = true
+    }
+    lines.push(`${innerPad}${formatPropertyKey(name)}${optional ? '?' : ''}: ${propertyType.text}`)
   }
 
   const additional = schema.additionalProperties
@@ -322,7 +326,7 @@ function renderObject(
     for (const ref of valueType.refs) {
       refs.add(ref)
     }
-    const indexType = widenIndexType(valueType.text, propertyTypes)
+    const indexType = widenIndexType(valueType.text, propertyTypes, hasOptionalField)
     if (propertyNames.length === 0) {
       return { text: `Record<string, ${indexType}>`, refs }
     }
@@ -366,9 +370,14 @@ function normalizeTypes(type: string | string[] | undefined): string[] {
 /**
  * Named fields must be assignable to the index signature.
  * The index becomes a union of the map type and those field types.
+ * An optional field contributes `undefined`, because `name?: T` is checked as `T | undefined`.
  * `unknown` already accepts every field, so it stays `unknown`.
  */
-function widenIndexType(indexType: string, propertyTypes: string[]): string {
+function widenIndexType(
+  indexType: string,
+  propertyTypes: string[],
+  includeUndefined = false,
+): string {
   if (indexType === 'unknown' || indexType === 'any') {
     return indexType
   }
@@ -393,6 +402,9 @@ function widenIndexType(indexType: string, propertyTypes: string[]): string {
     if (add(propertyType)) {
       return 'unknown'
     }
+  }
+  if (includeUndefined && add('undefined')) {
+    return 'unknown'
   }
   if (parts.length === 1) {
     return parts[0]!

@@ -4,6 +4,14 @@ All notable changes to this package are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.1.1] - 2026-12-17
+
+### Fixed
+
+- An optional field beside `additionalProperties` adds `undefined` to the index signature, so `name?: T` stays assignable. A required field, and a field with `default`, do not. An index of `unknown` stays `unknown`.
+- An `allOf` member that only has annotations or validation keywords, such as `minimum`, `pattern`, or `readOnly`, is dropped instead of becoming `unknown`. A member that has its own `type` stays in the intersection.
+- When a schema name matches the service class, the `Type` alias no longer rewrites a string literal. `"Health"` stays `"Health"`, and the type reference becomes `HealthType`.
+
 ## [1.1.0] - 2026-12-13
 
 ### Added

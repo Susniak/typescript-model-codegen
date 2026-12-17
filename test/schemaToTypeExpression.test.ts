@@ -68,6 +68,7 @@ describe('schemaToTypeExpression', () => {
 
     assert.match(expression.text, /\[key: string\]: string \| number \|/)
     assert.match(expression.text, /\| null/)
+    assert.match(expression.text, /\| undefined/)
     assert.match(expression.text, /Named/)
     assert.match(expression.text, /a \\| b/)
   })
@@ -125,5 +126,56 @@ describe('schemaToTypeExpression', () => {
 
   it('inlines an enum when no registry is passed', () => {
     assert.equal(schemaToTypeExpression({ enum: ['a', null] }).text, '"a" | null')
+  })
+
+  it('adds undefined to an index signature when a field is optional', () => {
+    assert.equal(
+      schemaToTypeExpression({
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'integer' },
+          note: { type: 'string' },
+        },
+        additionalProperties: { type: 'string' },
+      }).text,
+      '{\n  id: number\n  note?: string\n  [key: string]: string | number | undefined\n}',
+    )
+  })
+
+  it('leaves undefined out of an index when every field is required or defaulted', () => {
+    assert.equal(
+      schemaToTypeExpression({
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'integer' },
+          count: { type: 'integer', default: 0 },
+        },
+        additionalProperties: { type: 'string' },
+      }).text,
+      '{\n  count: number\n  id: number\n  [key: string]: string | number\n}',
+    )
+  })
+
+  it('drops an allOf member that only repeats validation keywords', () => {
+    assert.equal(
+      schemaToTypeExpression({
+        allOf: [{ type: 'number' }, { minimum: 0 }, { description: 'score' }],
+      }).text,
+      'number',
+    )
+    assert.equal(
+      schemaToTypeExpression({
+        allOf: [{ $ref: '#/components/schemas/Pet' }, { readOnly: true }, { pattern: '^a' }],
+      }).text,
+      'Pet',
+    )
+    assert.equal(
+      schemaToTypeExpression({
+        allOf: [{ $ref: '#/components/schemas/Pet' }, { type: 'string', pattern: '^a' }],
+      }).text,
+      'Pet & string',
+    )
   })
 })
